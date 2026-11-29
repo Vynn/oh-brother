@@ -54,7 +54,7 @@ Oh-Brother grows one milestone at a time. Each milestone is a minor version (0.2
 - [x] Print progress, label by label as the printer prints, "Printed" in place of "Sent" when the printer shows it, and Cancel until the labels are sent (study: `design/print-bar.html`)
 - [x] Save the label in the preview as a PNG, as printed, at 300 dpi
 
-## 0.7 · Windows and new versions
+## 0.7 · Windows and new versions · released
 
 - [x] A Windows runtime and a `run.bat` launcher, added to the folder from Linux or macOS with `sh build.sh windows-x86_64`, so one thumbdrive runs on both
 - [x] The tests pass on Windows in CI

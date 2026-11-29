@@ -17,6 +17,7 @@ Oh-Brother runs on Windows, and can tell you when a new version is out.
 ### Changed
 
 - The lines the app prints when it starts, such as "running at …", now appear at once when its output goes to a file or another program. They used to wait until there was more to print.
+- The README's screenshots are retaken, with the version beside the name.
 
 ## 0.6.0 · 2026-11-12
 

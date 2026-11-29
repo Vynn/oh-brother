@@ -6,7 +6,7 @@ The app is plain Python with a plain HTML, CSS and JavaScript front end. The Jav
 
 | Path | Contents | In the repo? |
 |---|---|---|
-| `app/` | Server (`main.py`, `server.py`, `render.py`, `tapes.py`, `fields.py`, `barcodes.py`, `printer.py`, `status.py`, `jobs.py`, `tables.py`, `remote.py`), web UI (`static/`), fonts | Yes |
+| `app/` | Server (`main.py`, `server.py`, `render.py`, `tapes.py`, `fields.py`, `barcodes.py`, `printer.py`, `status.py`, `jobs.py`, `tables.py`, `remote.py`, `updates.py`), web UI (`static/`), fonts | Yes |
 | `requirements*.txt` | The packages and their checksums: the app's, the build tool's and CI's | Yes |
 | `app/static/` | The editor: `index.html`, `style.css`, and its code in `.mjs` modules | Yes |
 | `tests/` | Server-side tests, with reference images and print jobs in `tests/reference/` | Yes |
@@ -83,6 +83,7 @@ They cover the server side, against a temporary data folder:
 - **Printer status:** decoding the printer's status block in every state seen on a real printer, and every error bit; matching the loaded roll to the tape list; and the question before printing. A fake SNMP agent, a UDP listener on this machine, answers as a QL-820NWB did, and also falls silent, answers another request, or sends damaged replies. The status blocks are built from the layout brother_ql documents.
 - **Printing:** four print jobs are compared byte for byte with reference jobs, stored gzipped. A fake printer, a TCP listener on this machine, receives real jobs from `/api/print` and answers the printer test. Nothing reaches a real printer. Other tests check that a job's labels are drawn one at a time, share one date and time, and that an error names its row.
 - **The API:** requests from other sites, the headers every response carries, errors, templates, the editor's page and files, and the stream that counts open pages. Also settings and templates that can't be used, damaged files, and a save that fails partway.
+- **New versions:** reading GitHub's list of releases from a stand-in on this machine: which release counts as newer, the request sent, answers that can't be used (GitHub's limit, errors, not JSON, too large, too slow), once a day, and that nothing is asked before the user says yes. GitHub itself is never asked: `tests/__init__.py` points the check at a port on this machine that nothing listens on, for any test that might set one off.
 - **The launcher:** its port and browser helpers, and `run.sh` itself, started on a free port, asked for `/api/meta`, and stopped with Ctrl+C. On Windows it's `run.bat`, which is stopped outright, since Windows can't send Ctrl+C to one program without the tests that started it; the printer checklist covers Ctrl+C there.
 
 After an intended change to what's drawn or printed, rewrite the reference files, then look at the new images before committing them:
@@ -108,6 +109,7 @@ The editor's code is split by what needs a page and what doesn't. `app.mjs` is t
 | `images.mjs` | The sizes an image is tried at |
 | `job.mjs` | What a click on Print sends, how the print bar words a print's progress, and a saved PNG's name |
 | `printerstate.mjs` | What the printer chip says |
+| `updates.mjs` | What the version button, the new-version chip and About say |
 
 Their tests are in `tests/editor/`, one `.test.mjs` file for each module, written with a small harness of its own (`harness.mjs`), so nothing is installed. Among other things they build every quick layout on every tape, across and along, and check that nothing lands off the label. They run two ways:
 
@@ -261,6 +263,21 @@ Retail codes must be given in full, check digit included. python-barcode would q
 
 The tests serve their images from a small web server on this machine, so they allow this machine's addresses while they run, and check separately that the app refuses them.
 
+## New versions
+
+Decided in `design/update-notice.html`. The version, from `VERSION` in `main.py`, is beside the name in the top bar and in `/api/meta`. The name and version are a button that opens About, a popover (the `popover` attribute) placed under them. A chip beside the name asks "Check for new versions?" until the user answers, and later says "0.7.1 is out". Nothing is sent to GitHub before the answer is yes.
+
+`updates.py` does the checking, on the server, so the page's policy stays as it is and devices using `--lan` don't each ask:
+
+- **What's asked:** `GET /repos/<owner>/oh-brother/releases?per_page=20` on `api.github.com`, with the User-Agent `Oh-Brother`, which [GitHub requires](https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api#user-agent). The list is read rather than the latest release, which [skips pre-releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), and every build before 1.0 is one. Without a token GitHub allows [60 requests an hour](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) from one address.
+- **What counts:** the highest `vX.Y.Z` tag among releases that aren't drafts, if it's above this version. Pre-releases count while this version is before 1.0. Other tags, such as `v1.0.0-rc1`, are ignored. The links in About, the release's page and the README's "Updating" section at that tag, are built from the tag, not taken from GitHub's answer.
+- **When:** `GET /api/update` asks GitHub when checking is on and the last check was a day ago or there's been none. The editor asks it when it opens and every hour, so that's at start and once a day. `POST /api/update` is *Check now*, which asks whatever the setting: pressing it is the yes. One check runs at a time.
+- **When it can't:** offline, no full answer within 5 seconds, an error or GitHub's limit (403 or 429), more than 2 MB, or not a list. About says "Couldn't reach GitHub", and a newer version found earlier stays. Why it failed is in `/api/update` as `error`, not in the editor.
+
+In the editor, `updates.mjs` turns the answer into what the chip, the button's name and About show. Redrawing About replaces its controls, so `drawUpdate()` puts focus back on the same one, or on the first when it has gone. *Check now* isn't disabled during a check, which would drop focus, but does nothing until it ends (`aria-disabled`). While About is open, the editor's keys leave the label alone. *Not now* puts focus on the name, since the chip that may have opened About has gone. The two answers to the question look alike, so neither is the one steered to. No new colours: the chip is plain text, since red already means "prints red" or "something's wrong" and the blue is kept for selection and focus. "Couldn't reach GitHub" is in the text colour, not red. The version is the muted grey, `#6f6c66`, 5.0:1 on the top bar.
+
+The setting and *Not now* are kept in `data/config.json` (see Settings). The tests use a stand-in for GitHub; real checks are in the [printer checklist](printer-checklist.md).
+
 ## Data files
 
 `tables.py` turns an uploaded file into rows of strings using only the standard library, so no spreadsheet package is bundled. It detects the format from the content, with the extension as a hint: a zip holding `content.xml` is OpenDocument and one holding `xl/workbook.xml` is Excel. Other zips, old binary `.xls` files and binary data are refused with a message. A file whose parts are missing or don't parse is reported as damaged. Text starting with a UTF-16 byte-order mark, as in Excel's *Unicode Text*, is decoded as UTF-16. Other text is decoded as UTF-8, then Windows-1252, then Latin-1. The delimiter is sniffed. OpenDocument cells give their displayed text. Excel cells hold raw values, so `tables.py` applies only date formats and zero-padded formats like `00000`, and prints other numbers with at most 15 significant digits, as Excel shows them. Repeated empty rows and cells, which spreadsheets store by the million, are dropped. A table may have a million cells (`tables.MAX_CELLS`), counting every row as wide as the widest, since each row is given every column. A spreadsheet can put a cell in its last column on every row in a few bytes each, and the empty cells before them are filled in: an Excel file under 1 MB took 2.6 GB. The count is kept as the table is built, so such a file is refused before the memory is used. The endpoint is `POST /api/data`. It takes the column names from the first row and makes each one different from the rest (`server.unique_headers()`): an empty name becomes `Column 3`, and a name that repeats an earlier one, ignoring case, becomes `name (2)`. Rows are sent to the editor by column name, so two columns with one name would otherwise be one.
@@ -314,7 +331,7 @@ Templates and settings are saved by `write_json()`, which writes a new file besi
 
 ## Settings
 
-`data/config.json` holds the printer's address, port and model. `POST /api/config` checks each one (`clean_setting()`) and refuses what can't be used, and the settings dialog shows why. Reading is forgiving instead: a file that's missing, damaged or not an object gives the defaults, and so does any one setting with a bad value, so the editor always loads.
+`data/config.json` holds the printer's address, port and model, whether to check for new versions (`update_check`: `null` until asked, then `true` or `false`), and the version whose notice *Not now* hid (`update_dismissed`). `POST /api/config` checks each one (`clean_setting()`) and refuses what can't be used, and the settings dialog shows why. Reading is forgiving instead: a file that's missing, damaged or not an object gives the defaults, and so does any one setting with a bad value, so the editor always loads.
 
 ## Screenshots
 

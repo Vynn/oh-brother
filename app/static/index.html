@@ -9,7 +9,12 @@
 <body>
 
 <header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>Oh-Brother</div>
+  <!-- The name and version open About, and the chip beside them says when a
+       newer version is out (drawUpdate() in app.mjs; design/update-notice.html) -->
+  <button class="brand" id="aboutBtn" type="button" popovertarget="about">
+    <span class="brand-mark"></span>Oh-Brother<span class="version" id="version"></span>
+  </button>
+  <button class="update-chip" id="updateChip" type="button" popovertarget="about" hidden></button>
   <div class="history">
     <button class="icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
       <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-3"/></svg>
@@ -24,6 +29,15 @@
   <!-- The printer's state, read out when it changes (drawPrinterChip() in app.mjs) -->
   <span class="sr-only" id="printerSaid" role="status"></span>
 </header>
+
+<!-- About: the version, whether a newer one is out, and the setting. The
+     browser's own popover, which closes with Escape or a click elsewhere.
+     An empty section isn't shown. -->
+<div class="about-pop" id="about" popover role="dialog" aria-label="About Oh-Brother">
+  <section id="aboutHead"></section>
+  <section id="aboutNews" aria-live="polite"></section>
+  <section id="aboutSetting"></section>
+</div>
 
 <main class="workspace">
 

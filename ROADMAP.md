@@ -58,6 +58,7 @@ Oh-Brother grows one milestone at a time. Each milestone is a minor version (0.2
 
 - [x] A Windows runtime and a `run.bat` launcher, added to the folder from Linux or macOS with `sh build.sh windows-x86_64`, so one thumbdrive runs on both
 - [x] The tests pass on Windows in CI
+- [x] The version shown in the editor, and a notice when a newer one is out, once you've said it may check GitHub (study: `design/update-notice.html`)
 - [ ] Tried in real use on a Windows PC, from a thumbdrive and from the hard drive
 
 ## Under consideration

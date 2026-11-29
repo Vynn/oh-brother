@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study · Telling you about a new version</title>
+<style>
+/* The editor's own tokens (app/static/style.css), copied so this page stands alone */
+:root {
+  --bg: #f4f3f1; --panel: #fbfbfa; --surface: #ffffff; --line: #e2e0dc; --line-strong: #cbc8c2;
+  --text: #1c1b1a; --muted: #6f6c66; --faint: #a19d96; --ink: #141414;
+  --red: #d42b20; --accent: #2f6fdf; --ok: #2f8f4e; --stage: #e7e5e1;
+  --font: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
+h2 { font-size: 15px; font-weight: 650; margin: 44px 0 4px; }
+h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 2px; }
+.lede { font-size: 14px; color: var(--muted); }
+.note { color: var(--muted); }
+.below { margin-top: 8px; }
+code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 0 3px; border-radius: 3px; }
+.rec { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+
+/* A strip of the editor's top bar, one per state */
+.states { display: grid; grid-template-columns: 170px 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.states > div { border-top: 1px solid var(--line); }
+.states > div:nth-child(-n+2) { border-top: 0; }
+.states .what { padding: 0 14px; display: flex; align-items: center; min-height: 52px; color: var(--muted); font-size: 12px; background: var(--panel); border-right: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; background: var(--panel); }
+.bar .push { margin-left: auto; }
+
+/* New: the brand as a button, the version beside the name. It opens About. */
+.about { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; margin-left: -8px;
+  border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.about:hover, .about.open { border-color: var(--line); background: var(--surface); }
+.about i { width: 14px; height: 14px; border-radius: 2px; background: linear-gradient(var(--ink) 0 50%, var(--red) 50% 100%); }
+.about b { font-weight: 650; letter-spacing: -0.01em; }
+.about .ver { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.about .badge { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin: -10px 0 0 -5px; }
+
+/* Undo and redo, as today, for scale */
+.history { display: flex; gap: 2px; margin-left: 8px; color: var(--muted); }
+.history span { width: 26px; height: 26px; display: grid; place-items: center; }
+
+/* Chips: the printer's, as built in 0.6, and the new one beside the brand */
+.chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; padding: 4px 12px; font: inherit; color: var(--text); white-space: nowrap; cursor: pointer; }
+.chip:hover { border-color: var(--line-strong); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.chip .sub { color: var(--muted); }
+
+/* B2: a strip under the top bar */
+.banner { display: flex; align-items: center; gap: 14px; height: 36px; padding: 0 16px; background: var(--surface); border-top: 1px solid var(--line); font-size: 12px; }
+.banner .x { margin-left: auto; }
+
+/* The About popover */
+.pop { width: 312px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,.13); }
+.pop section { padding: 12px 14px; }
+.pop section + section { border-top: 1px solid var(--line); }
+.pop .head b { font-weight: 650; }
+.pop .muted { color: var(--muted); font-size: 12px; }
+.pop .links { display: flex; gap: 16px; margin: 4px 0 10px; }
+.pop .row { display: flex; align-items: center; gap: 8px; }
+.pop .row .push { margin-left: auto; }
+.pop p { margin: 0; }
+.pop p + p { margin-top: 4px; }
+.pop label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.pop label input { margin: 2px 0 0; accent-color: var(--ink); }
+.pop .then { margin-top: 10px; }
+button.b { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: inherit; font-size: 12px; color: var(--text); cursor: pointer; }
+button.b:hover { border-color: var(--line-strong); }
+.pair { display: flex; gap: 8px; margin-top: 10px; }
+.pair button.b { flex: 1; }
+
+/* The editor with About open over it */
+.scene { position: relative; height: 352px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--stage); }
+.scene .bar { height: 44px; border-bottom: 1px solid var(--line); }
+.scene .pop { position: absolute; left: 10px; top: 48px; }
+
+/* The popover in each state */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(312px, 1fr)); gap: 20px; align-items: start; }
+.cards figure { margin: 0; }
+.cards figcaption { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+
+/* C1: the question as a dialog, in the settings dialog's style */
+.dlg { width: 440px; max-width: 100%; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+.dlg h4 { margin: 0 0 10px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dlg p { margin: 0 0 8px; }
+.dlg .pair { justify-content: flex-end; margin-top: 16px; }
+.dlg .pair button.b { flex: none; height: 30px; padding: 0 12px; font-size: 13px; }
+
+table.facts { border-collapse: collapse; margin: 8px 0 0; font-size: 12px; }
+table.facts th, table.facts td { text-align: left; padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.facts th { color: var(--muted); font-weight: 600; }
+table.facts td:first-child { white-space: nowrap; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(0,0,0,.08); }
+ol.decide { padding-left: 20px; } ol.decide li { margin: 0 0 8px; max-width: 75ch; }
+
+@media (max-width: 700px) {
+  main { padding: 28px 16px 60px; }
+  .states { grid-template-columns: 1fr; }
+  .states .what { min-height: 32px; border-right: 0; }
+  .states > div:nth-child(2) { border-top: 1px solid var(--line); }
+  .history, .bar .push { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Telling you about a new version</h1>
+<p class="lede">Study for the 0.7 update check. Before 1.0, fixes come often, and nothing in the editor says one is out. This page shows where the version and a new one could appear, how the app asks before it ever checks, and what the About popover says in each state. Version numbers and times are examples.</p>
+<p><strong>Decided, 2026-11-24:</strong> the app's server checks GitHub's list of releases; it asks before the first check; and it's part of 0.7.</p>
+<p><strong>Decided, 2026-11-25, and built:</strong> every recommendation below. A, the version beside the name; B1, a chip; C1, the question in the top bar until answered; the two answers alike; <em>Not now</em> until a later version; and <em>Check now</em> also with checking off.</p>
+
+<h3>What the check does</h3>
+<p>Proposed, not built. GitHub's rules are linked where they apply.</p>
+<table class="facts">
+  <tr><th>When</th><td>When Oh-Brother starts, then once a day while it runs, and when <em>Check now</em> is pressed. Never before you've said yes.</td></tr>
+  <tr><th>Who asks</th><td>The app's server, on the computer running it. With <code>--lan</code>, a phone or another computer sees the answer but doesn't contact GitHub itself.</td></tr>
+  <tr><th>What's sent</th><td>A request to <code>api.github.com</code> for Oh-Brother's list of releases, naming itself <code>Oh-Brother</code>, which GitHub <a href="https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api#user-agent">requires</a>. Nothing about your templates, data or printer.</td></tr>
+  <tr><th>What GitHub sees</th><td>This computer's internet address, the time, and that something asked for Oh-Brother's releases.</td></tr>
+  <tr><th>Newer means</th><td>The highest version among published releases. Pre-releases count while you're on 0.x, as every build is until 1.0; drafts never do. GitHub's "latest release" <a href="https://docs.github.com/en/rest/releases/releases#get-the-latest-release">skips pre-releases</a>, so the list is read instead.</td></tr>
+  <tr><th>When it can't</th><td>Offline, no answer within 5 seconds, GitHub's <a href="https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api">limit</a> of 60 requests an hour reached, or an answer it doesn't understand: no notice, and About says it couldn't check. It tries again at the next check, not before.</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2>A · The version beside the name <span class="rec">recommended</span></h2>
+<p>Today the version is only in the terminal. Here it sits beside the name, in the muted grey, and the two together become a button that opens About. Asked "which version?", you can see it without opening anything.</p>
+<div class="states">
+  <div class="what">Today</div>
+  <div class="bar"><span class="about"><i></i><b>Oh-Brother</b></span>
+    <span class="history"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-3"/></svg></span><span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h3"/></svg></span></span>
+    <span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+  <div class="what">With the version</div>
+  <div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button>
+    <span class="history"><span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-3"/></svg></span><span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h3"/></svg></span></span>
+    <span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+</div>
+<p class="note below"><strong>Against:</strong> one more thing in the top bar. The alternative is the version only inside About, with the name as the button.</p>
+
+<!-- ======================================================================= -->
+<h2>B · When a newer version is out</h2>
+
+<h3>B1 · A chip beside the name <span class="rec">recommended</span></h3>
+<div class="states">
+  <div class="what">Up to date, off, or couldn't check</div>
+  <div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+  <div class="what">0.7.1 is out</div>
+  <div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button><button class="chip" type="button">0.7.1 is out</button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+</div>
+<p class="note below">The chip opens About. It has the printer chip's shape, beside the thing it's about, in plain text: no colour of its own, since red already means "prints red" or "something's wrong" and the blue is kept for selection and focus. <em>Not now</em> in About hides it until a later version. <strong>For:</strong> seen without being in the way, and nothing moves. <strong>Against:</strong> easy to ignore, which is also the point.</p>
+
+<h3>B2 · A strip under the top bar</h3>
+<div class="states">
+  <div class="what">0.7.1 is out</div>
+  <div><div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+    <div class="banner"><span><strong>Oh-Brother 0.7.1 is out.</strong></span><a href="#">What's new</a><a href="#">How to update</a><button class="b x" type="button">Not now</button></div></div>
+</div>
+<p class="note below"><strong>For:</strong> hard to miss, and everything is in reach without opening anything. <strong>Against:</strong> it takes 36 px from the label stage and shifts the editor down when it appears.</p>
+
+<h3>B3 · A dot on the version only</h3>
+<div class="states">
+  <div class="what">0.7.1 is out</div>
+  <div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span><span class="badge"></span></button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+</div>
+<p class="note below"><strong>For:</strong> the quietest. <strong>Against:</strong> a dot alone doesn't say what it means; you'd have to open About to find out, and most people won't.</p>
+
+<!-- ======================================================================= -->
+<h2>C · Asking before the first check</h2>
+
+<h3>C1 · In the top bar until answered <span class="rec">recommended</span></h3>
+<div class="states">
+  <div class="what">Not asked yet</div>
+  <div class="bar"><button class="about" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button><button class="chip" type="button">Check for new versions?</button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+</div>
+<p class="note below">The chip opens About with the question (<em>Not asked yet</em>, under D). Once answered, it goes and doesn't come back. <strong>For:</strong> the first thing you see is the editor, not a question. Until you answer, nothing is checked, the same as "no". <strong>Against:</strong> it can sit there unanswered.</p>
+
+<h3>C2 · A dialog the first time the editor opens</h3>
+<div class="dlg">
+  <h4>New versions</h4>
+  <p>Should Oh-Brother check GitHub for new versions? It checks when it starts and once a day.</p>
+  <p class="note">GitHub sees this computer's internet address. Nothing about your templates, data or printer is sent. You can change this later in About, from the version at the top left.</p>
+  <div class="pair"><button class="b" type="button">Don't check</button><button class="b" type="button">Check for new versions</button></div>
+</div>
+<p class="note below"><strong>For:</strong> answered once and done. <strong>Against:</strong> a question before you've seen the app. In both, the two answers look the same, so neither is the one you're steered to.</p>
+
+<!-- ======================================================================= -->
+<h2>D · About</h2>
+<p>Opened from the name or from the chip. The browser's own popover: it closes with Escape or a click elsewhere, and focus goes back to the button that opened it.</p>
+<div class="scene">
+  <div class="bar"><button class="about open" type="button"><i></i><b>Oh-Brother</b><span class="ver">0.7.0</span></button><button class="chip" type="button">0.7.1 is out</button><span class="chip push"><span class="dot"></span>Ready <span class="sub">· 62 mm black/red</span></span></div>
+  <div class="pop">
+    <section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+    <section>
+      <p><b>0.7.1 is out</b> <span class="muted">· released 1 December</span></p>
+      <div class="links"><a href="#">What's new</a><a href="#">How to update</a></div>
+      <button class="b" type="button">Not now</button>
+    </section>
+    <section>
+      <label><input type="checkbox" checked><span>Check GitHub for new versions</span></label>
+      <div class="row then"><span class="muted">Checked today at 14:05</span><button class="b push" type="button">Check now</button></div>
+    </section>
+  </div>
+</div>
+<p class="note below"><em>What's new</em> opens the release's page on GitHub, and <em>How to update</em> the README's new "Updating" section, each in a new tab.</p>
+
+<h3>Each state</h3>
+<div class="cards">
+  <figure><figcaption>Not asked yet (C1)</figcaption>
+    <div class="pop"><section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+      <section><p>Should Oh-Brother check GitHub for new versions?</p><p class="muted">When it starts and once a day. GitHub sees this computer's internet address, nothing else.</p>
+        <div class="pair"><button class="b" type="button">Don't check</button><button class="b" type="button">Check</button></div></section></div></figure>
+  <figure><figcaption>Checking</figcaption>
+    <div class="pop"><section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+      <section><p class="muted">Checking GitHub…</p></section>
+      <section><label><input type="checkbox" checked><span>Check GitHub for new versions</span></label></section></div></figure>
+  <figure><figcaption>Up to date</figcaption>
+    <div class="pop"><section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+      <section><p>Up to date</p></section>
+      <section><label><input type="checkbox" checked><span>Check GitHub for new versions</span></label>
+        <div class="row then"><span class="muted">Checked today at 14:05</span><button class="b push" type="button">Check now</button></div></section></div></figure>
+  <figure><figcaption>Couldn't check</figcaption>
+    <div class="pop"><section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+      <section><p>Couldn't reach GitHub</p><p class="muted">It'll try again tomorrow, or now with Check now.</p></section>
+      <section><label><input type="checkbox" checked><span>Check GitHub for new versions</span></label>
+        <div class="row then"><span class="muted">Tried today at 14:05</span><button class="b push" type="button">Check now</button></div></section></div></figure>
+  <figure><figcaption>Off</figcaption>
+    <div class="pop"><section class="head"><b>Oh-Brother 0.7.0</b> <span class="muted">· pre-release</span></section>
+      <section><label><input type="checkbox"><span>Check GitHub for new versions<br><span class="muted">When Oh-Brother starts and once a day. GitHub sees this computer's internet address, nothing else.</span></span></label>
+        <div class="row then"><span class="muted">Or once, now:</span><button class="b push" type="button">Check now</button></div></section></div></figure>
+</div>
+<p class="note below">"Couldn't reach GitHub" is in the text colour, not red: it's not trouble with your labels. What GitHub sees is said where you decide, in the question and when checking is off, so About stays short the rest of the time.</p>
+
+<!-- ======================================================================= -->
+<h2>Keyboard and screen readers</h2>
+<p>The name, the chip and everything in About are buttons, links or a checkbox, so Tab reaches them all. The name's button is read as "Oh-Brother 0.7.0, about"; when a newer version is out, "Oh-Brother 0.7.0, 0.7.1 is out". Nothing moves or fades: the chip appears or it doesn't.</p>
+
+<h2>Colour and contrast</h2>
+<p class="note">No new colours.</p>
+<table class="facts">
+  <tr><th>Colour</th><th>Role</th><th>On white</th><th>On the top bar <code>#fbfbfa</code></th></tr>
+  <tr><td><span class="sw" style="background:#1c1b1a"></span><code>#1c1b1a</code> text</td><td>the name, the chip, About's text and links</td><td>17.2 : 1</td><td>16.6 : 1</td></tr>
+  <tr><td><span class="sw" style="background:#6f6c66"></span><code>#6f6c66</code> muted</td><td>the version, dates, explanations</td><td>5.2 : 1</td><td>5.0 : 1</td></tr>
+  <tr><td><span class="sw" style="background:#141414"></span><code>#141414</code> ink</td><td>the checkbox, and B3's dot</td><td>18.4 : 1</td><td>17.8 : 1</td></tr>
+</table>
+
+<h2>To decide</h2>
+<ol class="decide">
+  <li>The version beside the name (<strong>A</strong>), or only in About.</li>
+  <li>A newer version: <strong>B1</strong> a chip, B2 a strip, or B3 a dot.</li>
+  <li>The question: <strong>C1</strong> in the top bar until answered, or C2 a dialog.</li>
+  <li>The two answers alike, as shown, or "Check" as the main button.</li>
+  <li><em>Not now</em> hides the notice until a later version, or for a week.</li>
+  <li><em>Check now</em> also with checking off, as a one-time check, or only when it's on.</li>
+</ol>
+
+</main>
+</body>
+</html>

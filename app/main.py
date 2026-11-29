@@ -151,7 +151,7 @@ def main():
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     port = free_port(args.port, host)
     url = f"http://127.0.0.1:{port}/"   # this machine's own window uses the local address
-    app = create_app(os.path.abspath(args.data), lan=args.lan, editor_tests=args.tests)
+    app = create_app(os.path.abspath(args.data), lan=args.lan, editor_tests=args.tests, version=VERSION)
     server = make_server(host, port, app, threaded=True)
     # Stop with the window only when we opened it, and not when other machines may use it
     auto_stop = not args.no_browser and not args.lan

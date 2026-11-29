@@ -26,3 +26,10 @@ if not PLATFORM:
 sys.path[:0] = [os.path.join(ROOT, "app"),
                 os.path.join(ROOT, "vendor", PLATFORM),
                 os.path.join(ROOT, "vendor", "common")]
+
+# Tests never reach GitHub. Those of the update check use a stand-in of their
+# own; any other that set off a check would get a refusal from this machine,
+# on a port nothing listens on.
+import updates   # noqa: E402 (needs the path above)
+
+updates.RELEASES_URL = "http://127.0.0.1:9/releases"

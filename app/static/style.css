@@ -39,7 +39,13 @@ code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 
   height: 44px; padding: 0 16px;
   border-bottom: 1px solid var(--line); background: var(--panel);
 }
-.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+/* The name and version, a button that opens About. Quiet until hovered or open. */
+.brand {
+  display: flex; align-items: center; gap: 8px; padding: 0 8px; margin-left: -8px;
+  font-weight: 650; letter-spacing: -0.01em; border-color: transparent; background: none;
+}
+.brand:hover, .brand.open { border-color: var(--line); background: var(--surface); }
+.brand .version { font-weight: 400; letter-spacing: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .brand-mark {
   width: 14px; height: 14px; border-radius: 2px;
   background: linear-gradient(var(--ink) 0 50%, var(--red) 50% 100%);
@@ -47,12 +53,15 @@ code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 
 .history { display: flex; gap: 2px; margin: 0 auto 0 20px; }
 .history svg { display: block; margin: auto; }
 .history button:disabled:hover { border-color: transparent; background: none; }
-.printer-chip {
+.printer-chip, .update-chip {
   display: flex; align-items: center; gap: 8px;
   border: 1px solid var(--line); background: var(--surface);
   border-radius: 999px; padding: 4px 12px; cursor: pointer;
 }
-.printer-chip:hover { border-color: var(--line-strong); }
+.printer-chip:hover, .update-chip:hover { border-color: var(--line-strong); }
+/* Beside the name: plain text, no colour of its own (design/update-notice.html) */
+.update-chip { margin-left: 8px; white-space: nowrap; }
+.update-chip[hidden] { display: none; }
 .printer-chip .detail { color: var(--muted); margin-left: -4px; }
 /* Trouble (cover open, no tape, not answering): red in words as well as the
    dot. The label red, on white: 5.0:1. Study: design/printer-status.html */
@@ -62,6 +71,33 @@ code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 
 .dot.ok { background: var(--ok); }
 .dot.bad { background: var(--red); }
 .dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }   /* asking the printer */
+/* About, under the name. A popover sits in the browser's top layer, centred
+   unless placed, so it's placed here: the name never moves. */
+.about-pop {
+  position: fixed; inset: 48px auto auto 10px; margin: 0; padding: 0;
+  width: 312px; max-width: calc(100vw - 20px);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text);
+  box-shadow: 0 12px 36px rgba(0,0,0,.13);
+}
+.about-pop section { padding: 12px 14px; }
+.about-pop section + section { border-top: 1px solid var(--line); }
+.about-pop section:empty { display: none; }
+.about-pop p { margin: 0; }
+.about-pop p + p { margin-top: 4px; }
+.about-pop .muted { color: var(--muted); font-size: 12px; }
+.about-pop a { color: var(--text); text-underline-offset: 2px; }
+.about-pop a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
+.about-pop .links { display: flex; gap: 16px; margin: 4px 0 10px; }
+.about-pop button { height: 28px; padding: 0 10px; font-size: 12px; }
+.about-pop button[aria-disabled="true"] { opacity: .45; cursor: default; }
+/* The question's two answers look alike, so neither is the one steered to */
+.about-pop .pair { display: flex; gap: 8px; margin-top: 10px; }
+.about-pop .pair button { flex: 1; }
+.about-pop .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.about-pop .row button { margin-left: auto; }
+.about-pop label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.about-pop label input { margin: 2px 0 0; accent-color: var(--ink); }
+
 /* For screen readers only */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

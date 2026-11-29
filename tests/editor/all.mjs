@@ -8,5 +8,6 @@ import "./history.test.mjs";
 import "./images.test.mjs";
 import "./job.test.mjs";
 import "./printerstate.test.mjs";
+import "./updates.test.mjs";
 
 export { run } from "./harness.mjs";

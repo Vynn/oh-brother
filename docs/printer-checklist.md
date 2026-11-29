@@ -72,6 +72,16 @@ Before a release that changes `run.bat` or the Windows build, on a Windows PC wi
 - [ ] Copy the folder into Documents and start it there. It works the same, with the templates saved on the thumbdrive.
 - [ ] `run.bat --lan` in a Command Prompt. Another device on the network opens the address it prints, once Windows Firewall has allowed it.
 
+## New versions
+
+Before a release that changes the check, on each system you can try: Linux, macOS and Windows. These reach GitHub itself. Start with a data folder of its own, such as `sh run.sh --data /tmp/oh-brother-check`, so it asks the question afresh.
+
+- [ ] The chip asks "Check for new versions?". Nothing is sent before it's answered.
+- [ ] Answer *Check*. About says "Up to date", or names a newer version. If it says "Couldn't reach GitHub" while online, open `/api/update` in the browser: `error` says why. On macOS, a certificate that can't be checked would point at the bundled Python, as for images from a web address.
+- [ ] Where a newer version is named, *What's new* and *How to update* open its release page and the README's "Updating" section.
+- [ ] Turn checking off and press *Check now*. It checks once.
+- [ ] With the network unplugged, *Check now* says "Couldn't reach GitHub" within about 5 seconds.
+
 ## When the printer can't be reached
 
 - [ ] With the printer switched off, *Print* reports "Send failed" within about ten seconds, and the editor keeps working.

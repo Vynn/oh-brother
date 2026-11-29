@@ -14,6 +14,7 @@ import * as job from "./job.mjs";
 import { CATS, PRESETS, checkEls, imageOf, newElement, roundAll } from "./layouts.mjs";
 import { STATUS_EVERY_MS, chipState } from "./printerstate.mjs";
 import { fmt, fmt2, fromUnit, imperial, nudgeStep, r2, setUnits, tapeName, toUnit, units } from "./units.mjs";
+import { UPDATE_EVERY_MS, aboutName, aboutView, chipText, isDue, preRelease, releasedText, whenText } from "./updates.mjs";
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -61,7 +62,11 @@ const S = {
   glyph: null,          // the last image chosen, for quick layouts with an empty image slot
   scale: 1,             // screen px per dot
   printer: null,        // the last answer from /api/status, null until there is one
+  update: null,         // the last answer from /api/update (updates.mjs)
 };
+
+// While About is open, the editor's keys (undo, nudge, delete…) leave the label alone
+const aboutOpen = () => $("#about").matches(":popover-open");
 
 const STORE = "oh-brother:v1";
 const save = () => { clearTimeout(saveTimer); try { localStorage.setItem(STORE, JSON.stringify({ layout: S.layout, fixed: S.fixed })); } catch {} };
@@ -120,7 +125,7 @@ $("#redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", (ev) => {
   if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
   const k = ev.key.toLowerCase();
-  if (ev.target.matches("input, textarea, select") || $("#settings").open) {
+  if (ev.target.matches("input, textarea, select") || $("#settings").open || aboutOpen()) {
     // The field's own undo runs next; record any pending typing first so the
     // app's history keeps it as a step of its own
     if (k === "z" || k === "y") checkpoint();
@@ -545,7 +550,7 @@ const SHORTCUTS = {
 // removes; Escape deselects. Ctrl+A selects all; Ctrl+C, X, V and D copy,
 // cut, paste and duplicate.
 document.addEventListener("keydown", (ev) => {
-  if (ev.target.matches("input, textarea, select") || $("#settings").open) return;
+  if (ev.target.matches("input, textarea, select") || $("#settings").open || aboutOpen()) return;
   const letter = ev.key.toLowerCase();
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && letter in SHORTCUTS) {
     // Text selected on the page (a warning, say) is the browser's to copy
@@ -1461,6 +1466,101 @@ $("#cfgTest").addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// New versions: the version beside the name, a chip when a newer one is out,
+// and About, opened from either (updates.mjs; design/update-notice.html)
+// ---------------------------------------------------------------------------
+
+const newTab = (href, text) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+
+function drawUpdate() {
+  const u = S.update, v = S.meta.version, view = aboutView(u), chip = chipText(u);
+  $("#version").textContent = v;
+  $("#aboutBtn").setAttribute("aria-label", aboutName(v, u));
+  $("#updateChip").textContent = chip;
+  $("#updateChip").hidden = !chip;
+  // Redrawing replaces About's controls: focus goes back to the same one, or
+  // to the first, when the one it was on has gone (the question, answered)
+  const had = $("#about").contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  $("#aboutHead").replaceChildren(h("b", {}, `Oh-Brother ${v}`), preRelease(v) ? h("span", { class: "muted" }, " · pre-release") : "");
+  $("#aboutNews").replaceChildren(...aboutNews(u, view));
+  $("#aboutSetting").replaceChildren(...aboutSetting(u, view));
+  if (had) ($(`#about [data-act="${had}"]`) || $("#about [data-act]"))?.focus();
+}
+
+function aboutNews(u, view) {
+  if (view.ask) return [
+    h("p", {}, "Should Oh-Brother check GitHub for new versions?"),
+    h("p", { class: "muted" }, "When it starts and once a day. GitHub sees this computer's internet address, nothing else."),
+    h("div", { class: "pair" },
+      h("button", { type: "button", "data-act": "no", onclick: () => answer(false) }, "Don't check"),
+      h("button", { type: "button", "data-act": "yes", onclick: () => answer(true) }, "Check")),
+  ];
+  if (view.news === "checking") return [h("p", { class: "muted" }, "Checking GitHub…")];
+  if (view.news === "current") return [h("p", {}, "Up to date")];
+  if (view.news === "failed") return [h("p", {}, "Couldn't reach GitHub"),
+    h("p", { class: "muted" }, u.check ? "It'll try again tomorrow, or now with Check now." : "Try again with Check now.")];
+  if (view.news === "newer") {
+    const n = u.newer, rel = releasedText(n.date);
+    return [h("p", {}, h("b", {}, `${n.version} is out`), rel ? h("span", { class: "muted" }, ` · ${rel}`) : null),
+      h("div", { class: "links" }, newTab(n.url, "What's new"), newTab(n.how, "How to update")),
+      view.notNow ? h("button", { type: "button", "data-act": "notnow", onclick: notNow }, "Not now") : null].filter(Boolean);
+  }
+  return [];
+}
+
+function aboutSetting(u, view) {
+  if (view.ask || !u) return [];
+  const when = u.checked_at != null ? whenText(u.checked_at) : "";
+  const line = { checked: `Checked ${when}`, tried: `Tried ${when}`, once: "Or once, now:" }[view.line] || "";
+  return [
+    h("label", {}, h("input", { type: "checkbox", "data-act": "check", checked: !!u.check, onchange: (e) => answer(e.target.checked) }),
+      // What GitHub sees is said where it's decided: here, when checking is off
+      h("span", {}, "Check GitHub for new versions",
+        ...(u.check ? [] : [h("br"), h("span", { class: "muted" }, "When Oh-Brother starts and once a day. GitHub sees this computer's internet address, nothing else.")]))),
+    // Not disabled while a check runs, which would lose focus: it does nothing then
+    h("div", { class: "row" }, h("span", { class: "muted" }, line),
+      h("button", { type: "button", "data-act": "now", "aria-disabled": !!u.checking, onclick: () => refreshUpdate({ now: true }) }, "Check now")),
+  ];
+}
+
+// Ask the server what it found. `now`: Check now, which asks GitHub whether
+// checking is on or not. `busy`: say "Checking GitHub…" meanwhile.
+async function refreshUpdate({ now = false, busy = now } = {}) {
+  if (S.update.checking) return;   // one at a time
+  if (busy) { S.update = { ...S.update, checking: true }; drawUpdate(); }
+  try {
+    S.update = await api("/api/update", now ? { method: "POST", body: {} } : {});
+  } catch {
+    S.update = { ...S.update, checking: false };   // the app itself didn't answer: as it was
+  }
+  drawUpdate();
+}
+
+async function setUpdate(change) {
+  const j = await api("/api/config", { method: "POST", body: change });
+  S.meta.config = j.config;
+  S.update = { ...S.update, check: j.config.update_check, dismissed: j.config.update_dismissed };
+}
+
+// The question, answered, or the checkbox, changed
+async function answer(yes) {
+  try { await setUpdate({ update_check: yes }); } catch (e) { status(e.message, "err"); }
+  drawUpdate();
+  if (yes) refreshUpdate({ busy: isDue(S.update) });
+}
+
+// Hides the chip until a later version; About still says this one is out
+async function notNow() {
+  try { await setUpdate({ update_dismissed: S.update.newer.version }); } catch (e) { status(e.message, "err"); return; }
+  $("#about").hidePopover();
+  drawUpdate();
+  // Focus went back to the chip, if About was opened from it, and the chip has gone
+  if (!document.activeElement || document.activeElement === document.body || document.activeElement.hidden) $("#aboutBtn").focus();
+}
+
+$("#about").addEventListener("toggle", (ev) => $("#aboutBtn").classList.toggle("open", ev.newState === "open"));
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 
@@ -1485,5 +1585,11 @@ window.ohBrother = { state: S, drawPrinterChip };
   drawAll(); drawPrinterChip(); drawTemplates(); schedule();
   checkpoint();
   refreshStatus();
+  // What's known before the server's first answer: the setting, and nothing found
+  const c = S.meta.config;
+  S.update = { check: c.update_check, dismissed: c.update_dismissed, ok: null, checked_at: null, newer: null };
+  drawUpdate();
+  refreshUpdate({ busy: isDue(S.update) });
+  setInterval(() => refreshUpdate(), UPDATE_EVERY_MS);
   new ResizeObserver(fit).observe($("#stage"));
 })();

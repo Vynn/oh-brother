@@ -25,6 +25,8 @@ The app opens in a new window of your default browser (on macOS it may be a tab)
 
 The app stops by itself about 10 seconds after you close its last window or tab, so a reload won't stop it. Ctrl+C in the terminal also stops it.
 
+The version is beside the name, top left. The first time, a chip beside it asks whether the app may check GitHub for new versions. Until you say yes, it never does. With checking on, it asks GitHub when it starts and once a day, and when a newer version is out, a chip says so, such as "0.7.1 is out". Click the chip or the name for what's new, how to update, *Not now* (which hides the chip until the version after), and the setting. *Check now* checks once, even with checking off. GitHub sees your computer's internet address and that something asked for Oh-Brother's releases. Nothing about your templates, data or printer is sent.
+
 | Option | Effect |
 |---|---|
 | `--no-browser` | Don't open a browser; keep running until Ctrl+C |
@@ -103,6 +105,15 @@ Windows 10 or 11 on x86_64. Windows 11 on ARM should run it through its x64 emul
 - The app stops by itself about 10 seconds after you close its browser window, and the Command Prompt window closes with it. Ctrl+C in that window stops it too; Windows may then ask "Terminate batch job (Y/N)?", and either answer closes it.
 - Options go after the name, in a Command Prompt: `run.bat --lan`. With `--lan`, Windows Firewall may ask whether Python may accept connections: allow it on private networks only.
 - If Windows won't run programs from the thumbdrive, `run.bat` says so: copy the folder to the PC and start it there. It doesn't copy its Python elsewhere to get round that, as on Linux, since on Windows that's usually a rule set by whoever looks after the PC.
+
+## Updating
+
+Your templates and settings are in the `data` folder; everything else is the app. Stop the app first.
+
+- **A folder you got with git:** run `git pull`, then `sh build.sh` again, naming each system the folder carries, such as `sh build.sh linux-x86_64 windows-x86_64`.
+- **A folder you downloaded:** download the new version's source code from its page on GitHub and unpack it. Move your `data` folder into it, then run `sh build.sh` in it, naming each system as above. Keep the old folder until the new one works.
+
+See the [changelog](CHANGELOG.md) for what changed.
 
 ## Development
 

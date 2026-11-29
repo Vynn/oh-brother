@@ -22,6 +22,7 @@ import render
 import status
 import tables
 import tapes
+import updates
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 # Sample templates and data, shipped with the app and read-only. The data
@@ -36,7 +37,10 @@ EDITOR_TESTS = os.path.join(ROOT, "tests", "editor")
 # the editor's code at all. Other files go by Python's guess.
 FILE_TYPES = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript"}
 MODELS = ["QL-800", "QL-810W", "QL-820NWB"]  # two-colour capable QL models
-DEFAULT_CONFIG = {"printer_host": "", "printer_port": 9100, "model": "QL-820NWB"}
+# update_check: None until the user is asked whether to check for new versions,
+# then True or False. update_dismissed: the version whose notice "Not now" hid.
+DEFAULT_CONFIG = {"printer_host": "", "printer_port": 9100, "model": "QL-820NWB",
+                  "update_check": None, "update_dismissed": ""}
 KEEPALIVE_S = 3   # how often the presence stream writes; a closed page is noticed on the next write
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}   # names this machine is reached by without --lan
 MAX_COPIES = 100   # of each label in one job; the editor is sent this (/api/meta)
@@ -123,7 +127,15 @@ def write_json(path, data):
 
 
 def clean_setting(key, value):
-    """A printer setting, tidied, or ValueError with the reason for the user."""
+    """A setting, tidied, or ValueError with the reason for the user."""
+    if key == "update_check":
+        if value is None or isinstance(value, bool):
+            return value
+        raise ValueError("Checking for new versions is either on or off")
+    if key == "update_dismissed":
+        if value == "" or (isinstance(value, str) and updates.TAG.fullmatch(value) and not value.startswith("v")):
+            return value
+        raise ValueError("That isn't a version number")
     if key == "printer_host":
         if not isinstance(value, str):
             raise ValueError("The printer's address must be text")
@@ -260,9 +272,11 @@ def page_file(folder, name):
     return send_from_directory(folder, name, mimetype=kind)
 
 
-def create_app(data_dir, lan=False, samples_dir=SAMPLES, editor_tests=False):
+def create_app(data_dir, lan=False, samples_dir=SAMPLES, editor_tests=False, version="0.0.0", releases_url=None):
     """The app. `lan`: other machines may connect, by any name for this one.
-    `editor_tests`: also serve the editor's tests, as a page to open."""
+    `editor_tests`: also serve the editor's tests, as a page to open.
+    `version`: this one, shown in the editor and compared with GitHub's
+    releases, which `releases_url` replaces for the tests."""
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
     tpl_dir = os.path.join(data_dir, "templates")
@@ -446,7 +460,7 @@ def create_app(data_dir, lan=False, samples_dir=SAMPLES, editor_tests=False):
         # does, the barcode types with what each takes, and the most an image may
         # take up, which the editor shrinks images to fit; and the limits on
         # lengths and copies, which the editor keeps to and the server enforces
-        return jsonify(config=cfg, models=MODELS, tapes=tapes.tape_list(cfg["model"]),
+        return jsonify(config=cfg, version=version, models=MODELS, tapes=tapes.tape_list(cfg["model"]),
                        fonts=list(render.FONT_FILES), dpmm=tapes.DPMM,
                        field_pattern=fields.PLACEHOLDER.pattern, builtin_fields=list(fields.BUILTINS),
                        barcodes=[{"id": k, "name": v.name, "hint": v.hint} for k, v in barcodes.KINDS.items()],
@@ -505,6 +519,31 @@ def create_app(data_dir, lan=False, samples_dir=SAMPLES, editor_tests=False):
             reachable = reach["ok"]
         return jsonify(status=st, summary=status.summary(st) if st else None,
                        mismatch=status.mismatch(request.args.get("tape", ""), st), reachable=reachable)
+
+    # ---- new versions (updates.py; design/update-notice.html) --------------
+
+    checker = updates.Checker(version, releases_url)
+
+    def update_answer():
+        cfg = load_config()
+        return jsonify({**checker.result, "check": cfg["update_check"], "dismissed": cfg["update_dismissed"]})
+
+    # The last check's result. With checking on, it first asks GitHub when the
+    # last check was a day ago or there's been none: the editor asks here when
+    # it opens and every hour, so that's at start and once a day. Off, or not
+    # yet answered, nothing is sent.
+    @app.get("/api/update")
+    def update_status():
+        if load_config()["update_check"]:
+            checker.check(if_due=True)
+        return update_answer()
+
+    # Check now: pressing it is the yes, whether checking is on or not
+    @app.post("/api/update")
+    def update_now():
+        body()
+        checker.check()
+        return update_answer()
 
     # ---- rendering & printing ---------------------------------------------
 

@@ -4,12 +4,15 @@ All notable changes, by version. Versions follow the [roadmap](ROADMAP.md): a mi
 
 ## 0.7.0 · unreleased
 
-Oh-Brother runs on Windows.
+Oh-Brother runs on Windows, and can tell you when a new version is out.
 
 ### Added
 
 - Windows 10 and 11 on x86_64, from a thumbdrive or the hard drive. On Linux or macOS, `sh build.sh windows-x86_64` adds Windows' own Python and packages to the folder, so one thumbdrive can carry both; on the PC, double-click `run.bat`. The tests run on Windows on every change, but it hasn't been tried with a printer yet.
 - If Windows won't run programs from the thumbdrive, `run.bat` says to copy the folder to the PC. On Linux the app copies its Python elsewhere to get round that; on Windows it's usually a rule set by whoever looks after the PC, so it doesn't.
+- The version is shown beside the name, top left; it used to be only in the terminal. Clicking it opens About.
+- The app can check GitHub for new versions, once you've said yes: a chip in the top bar asks the first time, and nothing is sent before you answer. It checks when it starts and once a day, and a chip says when a newer version is out, with links to what's new and how to update. *Not now* hides it until the version after; *Check now* checks once, even with checking off. GitHub sees your computer's internet address, and nothing about your templates, data or printer.
+- An "Updating" section in the README.
 
 ### Changed
 

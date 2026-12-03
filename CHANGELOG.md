@@ -2,6 +2,22 @@
 
 All notable changes, by version. Versions follow the [roadmap](ROADMAP.md): a minor version per milestone, and until 1.0 patch versions for the builds between them.
 
+## 0.7.1 · unreleased
+
+A folder that copies to any thumbdrive, and a build that says when a drive won't do.
+
+### Fixed
+
+- A FAT32 or exFAT thumbdrive built on a Mac didn't start on Linux. Python's files for Linux and macOS hold symbolic links, which those drives can't keep, so macOS writes them in a form of its own, which Linux reads as plain files. The build now removes the links, so the folder holds none and can be copied to any drive. Not yet tried on a real drive.
+- Building on a FAT32 or exFAT drive on Linux printed about a thousand errors from tar. It now stops before downloading anything, and says to build on the computer and copy the folder over.
+- A build that failed or was stopped with Ctrl+C left a half-made folder behind, such as `runtime/linux-x86_64.new`. It's now removed.
+
+### Changed
+
+- The next `sh build.sh` unpacks Python again for each system it builds, this time without the links.
+- The README says where to build for a thumbdrive: on Linux, on the computer; on a Mac, on the drive works too.
+- A Mac with Apple Silicon has been used with the printer: built on a FAT thumbdrive, then run, printed from and stopped from it. The README lists it beside Linux.
+
 ## 0.7.0 · 2026-11-28
 
 Oh-Brother runs on Windows, and can tell you when a new version is out.

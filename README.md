@@ -10,12 +10,12 @@ Label printing for a network Brother QL-820NWB, in black or in black and red. It
 
 - A Brother QL-820NWB on the network. Other two-colour QL models (QL-800, QL-810W) are selectable but untested.
 - For red: DK-2251 tape (62 mm, black and red), also sold as the DK-22513 3-pack.
-- Linux on x86_64. Builds for ARM Linux and macOS pass the tests on every change, but haven't been tried in real use: see the [roadmap](ROADMAP.md).
+- Linux on x86_64, or a Mac with Apple Silicon. Builds for ARM Linux and Intel Macs pass the tests on every change, but haven't been tried in real use: see the [roadmap](ROADMAP.md).
 - Windows 10 or 11 on x86_64 is new in 0.7 and hasn't been tried with a printer yet: see [Windows](#windows).
 
 ## Run
 
-On a fresh copy, run `sh build.sh` once (it needs internet). Then:
+On a fresh copy, run `sh build.sh` once (it needs internet). For a thumbdrive, see [where to build](#thumbdrives) first. Then:
 
 ```sh
 sh run.sh
@@ -90,8 +90,10 @@ The preview is exactly what prints. If the printer has a tape loaded that the la
 
 ## Thumbdrives
 
+- **Where to build:** on Linux, build on the computer's own disk, then copy the folder to the drive. Linux can't build on a FAT32 or exFAT drive, and `build.sh` says so and stops. On a Mac, building on the drive itself works too.
+- Since 0.7.1, the folder holds no symbolic links, which those drives can't keep. So it can be copied like any other folder, and a Linux build made on a Mac should run on Linux. That hasn't been tried on a real drive yet. A folder built before 0.7.1 still has them: run `sh build.sh` again, naming each system it carries, before copying it.
 - Start the app with `sh run.sh` rather than `./run.sh`, since FAT32 and exFAT don't keep the executable flag.
-- If the drive doesn't allow running programs, the Python runtime (about 110 MB) is copied once to `~/.cache/oh-brother/`. Your settings and templates stay on the drive.
+- If the drive doesn't allow running programs, the Python runtime (about 105 MB) is copied once to `~/.cache/oh-brother/`. Your settings and templates stay on the drive.
 - One folder can carry several systems: name each when building, such as `sh build.sh linux-x86_64 windows-x86_64`.
 
 ## Windows

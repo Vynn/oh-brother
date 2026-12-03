@@ -72,6 +72,15 @@ Before a release that changes `run.bat` or the Windows build, on a Windows PC wi
 - [ ] Copy the folder into Documents and start it there. It works the same, with the templates saved on the thumbdrive.
 - [ ] `run.bat --lan` in a Command Prompt. Another device on the network opens the address it prints, once Windows Firewall has allowed it.
 
+## Thumbdrives
+
+Before a release that changes `build.sh` or `run.sh`, with a FAT32 or exFAT thumbdrive, on Linux and on a Mac.
+
+- [ ] On a Mac, a fresh copy on the drive: `sh build.sh macos-arm64 linux-x86_64` finishes, and `sh run.sh` on the drive opens the editor and prints.
+- [ ] Plug that drive into Linux: `sh run.sh` starts the app and prints. If the drive won't run programs, it first says it's copying the runtime to `~/.cache`.
+- [ ] On Linux, `sh build.sh` in a fresh copy on the drive stops at once, saying to build on the computer.
+- [ ] On Linux, build in a folder on the computer, copy it to the drive with the file manager, and start it from the drive. It starts and prints.
+
 ## New versions
 
 Before a release that changes the check, on each system you can try: Linux, macOS and Windows. These reach GitHub itself. Start with a data folder of its own, such as `sh run.sh --data /tmp/oh-brother-check`, so it asks the question afresh.

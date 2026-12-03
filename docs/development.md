@@ -37,7 +37,27 @@ Everything the build downloads is checked against a SHA-256 kept in the reposito
 - **The packages.** Each line of the requirements files carries the checksum of the file PyPI serves for it, and pip runs with `--require-hashes`, which also refuses a package that has none. Pillow and MarkupSafe are compiled, so they have one checksum for each platform.
 - **The build tool.** packbits comes as source only, so pip builds it, and fetches setuptools to do that. `requirements-build.txt` pins and checks that as well (pip's `--build-constraint`).
 
-Each folder is built beside the one it replaces (`vendor/common.new`) and swapped in once it's complete. A build that fails, or runs without a network, leaves the last working build in place.
+Each folder is built beside the one it replaces (`vendor/common.new`) and swapped in once it's complete. A build that fails, or runs without a network, leaves the last working build in place. One that fails or is stopped with Ctrl+C also removes the folder it was making.
+
+### Thumbdrives and symbolic links
+
+python-build-standalone's archives for Linux and macOS hold about a thousand symbolic links: `bin/python3` and a few other names in `bin/` and `lib/`, and alternative names for terminal descriptions in `share/terminfo`. FAT32 and exFAT drives can't hold links:
+
+- On Linux, tar can't create them there ("Operation not permitted"), so a build on such a drive stopped with an error for each one.
+- macOS stores them as small "XSym" files, which only macOS reads as links. On Linux they're plain files, so a Linux runtime unpacked on a Mac onto such a drive won't start on Linux.
+
+Both were seen on 2026-11-29, with a FAT drive formatted and built on a Mac with Apple Silicon, then plugged into Linux.
+
+So once a runtime is unpacked, `build.sh` removes every link in it and renames `python3.13` to `python3`, the name `run.sh` and `test.sh` start. Python finds its library from where the program is, not from its name. The app uses none of the other names. The scripts `idle3.13`, `pydoc3.13`, `python3.13-config` and pip's own `pip` start `python3.13`, so they no longer work. Nothing here uses them: the build runs pip as `python3 -m pip`. The runtime's `STAMP` ends in `-nolinks`, so a runtime unpacked before 0.7.1 is unpacked again on the next build, and `run.sh` makes its copy in `~/.cache` again.
+
+Before downloading anything, `build.sh` checks that it can make a symbolic link in the folder. Once the host's runtime is in place, it checks that Python runs there. Where either fails, it stops with a message saying to build on the computer and copy the folder over. On Linux, a FAT32 or exFAT drive fails the first check. On a Mac it passes, since macOS makes its own kind of link. Git Bash on Windows skips the check, since the Windows runtime has no links.
+
+How far this is tried:
+
+- On Linux, a rebuilt runtime passes the tests, and `run.sh` starts from its copy in `~/.cache`.
+- The check's message has been seen only with a stand-in `ln` that fails.
+- A build stopped while downloading and while installing packages left nothing half-made.
+- Not yet tried on a real drive with the links removed.
 
 ### Windows
 
@@ -85,6 +105,7 @@ They cover the server side, against a temporary data folder:
 - **The API:** requests from other sites, the headers every response carries, errors, templates, the editor's page and files, and the stream that counts open pages. Also settings and templates that can't be used, damaged files, and a save that fails partway.
 - **New versions:** reading GitHub's list of releases from a stand-in on this machine: which release counts as newer, the request sent, answers that can't be used (GitHub's limit, errors, not JSON, too large, too slow), once a day, and that nothing is asked before the user says yes. GitHub itself is never asked: `tests/__init__.py` points the check at a port on this machine that nothing listens on, for any test that might set one off.
 - **The launcher:** its port and browser helpers, and `run.sh` itself, started on a free port, asked for `/api/meta`, and stopped with Ctrl+C. On Windows it's `run.bat`, which is stopped outright, since Windows can't send Ctrl+C to one program without the tests that started it; the printer checklist covers Ctrl+C there.
+- **The build:** this system's runtime holds no symbolic links, and `python/bin/python3` is the program itself, not a second copy of it.
 
 After an intended change to what's drawn or printed, rewrite the reference files, then look at the new images before committing them:
 

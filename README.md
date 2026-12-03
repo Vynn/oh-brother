@@ -91,7 +91,7 @@ The preview is exactly what prints. If the printer has a tape loaded that the la
 ## Thumbdrives
 
 - **Where to build:** on Linux, build on the computer's own disk, then copy the folder to the drive. Linux can't build on a FAT32 or exFAT drive, and `build.sh` says so and stops. On a Mac, building on the drive itself works too.
-- Since 0.7.1, the folder holds no symbolic links, which those drives can't keep. So it can be copied like any other folder, and a Linux build made on a Mac should run on Linux. That hasn't been tried on a real drive yet. A folder built before 0.7.1 still has them: run `sh build.sh` again, naming each system it carries, before copying it.
+- Since 0.7.1, the folder holds no symbolic links, which those drives can't keep. So it can be copied like any other folder, and a Linux build made on a Mac runs on Linux. A folder built before 0.7.1 still has them: run `sh build.sh` again, naming each system it carries, before copying it.
 - Start the app with `sh run.sh` rather than `./run.sh`, since FAT32 and exFAT don't keep the executable flag.
 - If the drive doesn't allow running programs, the Python runtime (about 105 MB) is copied once to `~/.cache/oh-brother/`. Your settings and templates stay on the drive.
 - One folder can carry several systems: name each when building, such as `sh build.sh linux-x86_64 windows-x86_64`.

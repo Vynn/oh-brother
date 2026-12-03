@@ -55,9 +55,12 @@ Before downloading anything, `build.sh` checks that it can make a symbolic link 
 How far this is tried:
 
 - On Linux, a rebuilt runtime passes the tests, and `run.sh` starts from its copy in `~/.cache`.
-- The check's message has been seen only with a stand-in `ln` that fails.
 - A build stopped while downloading and while installing packages left nothing half-made.
-- Not yet tried on a real drive with the links removed.
+- On a FAT drive formatted on a Mac, on 2026-12-02:
+  - Built on the drive on a Mac with Apple Silicon, for macOS and Linux, it ran and printed on both.
+  - On Linux, `sh build.sh` on the drive stopped at once with the message.
+  - Built on Linux's own disk and copied to the drive, it ran and printed from it.
+- exFAT hasn't been tried.
 
 ### Windows
 

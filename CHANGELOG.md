@@ -8,7 +8,7 @@ A folder that copies to any thumbdrive, and a build that says when a drive won't
 
 ### Fixed
 
-- A FAT32 or exFAT thumbdrive built on a Mac didn't start on Linux. Python's files for Linux and macOS hold symbolic links, which those drives can't keep, so macOS writes them in a form of its own, which Linux reads as plain files. The build now removes the links, so the folder holds none and can be copied to any drive. Not yet tried on a real drive.
+- A FAT32 or exFAT thumbdrive built on a Mac didn't start on Linux. Python's files for Linux and macOS hold symbolic links, which those drives can't keep, so macOS writes them in a form of its own, which Linux reads as plain files. The build now removes the links, so the folder holds none and can be copied to any drive. Tried on a FAT drive built on a Mac with Apple Silicon: it ran and printed on the Mac and on Linux.
 - Building on a FAT32 or exFAT drive on Linux printed about a thousand errors from tar. It now stops before downloading anything, and says to build on the computer and copy the folder over.
 - A build that failed or was stopped with Ctrl+C left a half-made folder behind, such as `runtime/linux-x86_64.new`. It's now removed.
 

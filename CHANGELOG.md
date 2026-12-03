@@ -2,7 +2,7 @@
 
 All notable changes, by version. Versions follow the [roadmap](ROADMAP.md): a minor version per milestone, and until 1.0 patch versions for the builds between them.
 
-## 0.7.1 · unreleased
+## 0.7.1 · 2026-12-02
 
 A folder that copies to any thumbdrive, and a build that says when a drive won't do.
 

@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study · Fields you can barely see</title>
+<style>
+/* The editor's own tokens (app/static/style.css, as of 0.8), copied so this page stands alone */
+:root {
+  --bg: #f4f3f1; --panel: #fbfbfa; --surface: #ffffff; --line: #e2e0dc; --line-strong: #cbc8c2;
+  --text: #1c1b1a; --muted: #6f6c66; --faint: #8c8881; --ink: #141414;
+  --red: #d42b20; --accent: #2f6fdf; --ok: #2f8f4e; --warn: #965b0a; --stage: #e7e5e1;
+  --font: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
+h2 { font-size: 15px; font-weight: 650; margin: 44px 0 4px; }
+h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
+.lede { font-size: 14px; color: var(--muted); }
+.note { color: var(--muted); }
+.below { margin-top: 8px; }
+code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 0 3px; border-radius: 3px; color: var(--text); }
+.rec { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+.tag { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: #efede9; color: var(--text); }
+
+table.facts { border-collapse: collapse; margin: 8px 0 0; font-size: 12px; }
+table.facts th, table.facts td { text-align: left; padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.facts th { color: var(--muted); font-weight: 600; }
+table.facts td.r, table.facts th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fail { color: var(--red); font-weight: 600; }   /* label red on white: 5.04 : 1 */
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(0,0,0,.08); }
+ul.src { padding-left: 20px; } ul.src li { margin: 0 0 6px; max-width: 75ch; }
+ol.decide { padding-left: 20px; } ol.decide li { margin: 0 0 8px; max-width: 75ch; }
+.tablewrap { overflow-x: auto; }
+
+/* ---- At a glance: one sample per cell ------------------------------------- */
+.compare { display: grid; grid-template-columns: 130px repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.compare > div { padding: 12px; border-top: 1px solid var(--line); }
+.compare > div:nth-child(-n+4) { border-top: 0; }
+.compare .hd { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--panel); }
+.compare .tok { font-weight: 600; background: var(--panel); border-right: 1px solid var(--line); }
+.compare .tok small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.compare .well { padding: 10px; border-radius: 6px; background: var(--panel); }
+.meta { margin-top: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---- Mocks: one row per variant, the variant's name and ratios on the left */
+.states { display: grid; grid-template-columns: 170px 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.states > div { border-top: 1px solid var(--line); }
+.states > div:nth-child(-n+2) { border-top: 0; }
+.states .what { padding: 12px 14px; color: var(--muted); font-size: 12px; background: var(--panel); border-right: 1px solid var(--line); }
+.states .what b { display: block; color: var(--text); font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+.states .what .rec { margin: 2px 0 4px; }
+.scene { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; background: var(--stage); align-items: flex-start; }
+
+/* The variants. --fe is a field's edge, --feb its bottom edge, --be a button's edge. */
+.v-now { --fe: var(--line); --feb: var(--line); --be: var(--line); --be-hover: var(--line-strong); }
+.v-e1  { --fe: var(--faint); --feb: var(--faint); }
+.v-e2  { --fe: var(--line); --feb: var(--faint); }
+.v-b2  { --be: var(--faint); --be-hover: var(--muted); }
+
+/* ---- The editor, copied from style.css and scoped to .ed -------------------- */
+.ed { font: 13px/1.4 var(--font); color: var(--text); }
+.ed .pnl { width: 260px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.ed .pnl.wide { width: 300px; }
+.ed .pnl section { padding: 12px 14px; }
+.ed .pnl section + section { border-top: 1px solid var(--line); }
+.ed .ph { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ed .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
+.ed .field:last-child { margin-bottom: 0; }
+.ed .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ed .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ed .inline { display: flex; gap: 6px; } .ed .inline .in { flex: 1; min-width: 0; }
+.ed .readout { font-family: var(--mono); font-size: 12px; color: var(--muted); line-height: 30px; }
+
+/* A field: text, number or drop-down list. The list's arrow is drawn here as the browser draws it, in the text colour. */
+.ed .in { position: relative; height: 30px; padding: 0 8px; display: flex; align-items: center; background: var(--surface); border: 1px solid var(--fe); border-bottom-color: var(--feb); border-radius: 6px; color: var(--text); font-size: 13px; white-space: nowrap; overflow: hidden; }
+.ed .in.list::after { content: ""; margin-left: auto; width: 5px; height: 5px; border-right: 1.5px solid var(--text); border-bottom: 1.5px solid var(--text); transform: translateY(-2px) rotate(45deg); flex: none; }
+.ed .in .caret { display: inline-block; width: 1px; height: 15px; margin-left: 1px; background: var(--text); }
+/* Focus on a field: today's (blue edge and a soft glow), or the editor's keyboard ring (R1) */
+.ed .in.f-now { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,111,223,.15); }
+.ed .in.f-r1 { overflow: visible; outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The image's address field as it is today: the browser's own style */
+.ed .in.ua { border: 2px inset #767676; border-radius: 0; padding: 1px 2px; font-size: 12px; color: #757575; }
+
+.ed .btn { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--be); border-radius: 6px; color: var(--text); white-space: nowrap; }
+.ed .btn.hover { border-color: var(--be-hover); }
+.ed .btn.small { font-size: 12px; padding: 0 4px; }
+.ed .primary { height: 34px; padding: 0 22px; display: inline-flex; align-items: center; background: var(--ink); color: #fff; border-radius: 6px; font-weight: 600; white-space: nowrap; }
+.ed .add-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.ed .add-row .btn { grid-column: span 2; }
+.ed .add-row .btn:nth-child(n+4) { grid-column: span 3; }
+.ed .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ed .preset { height: auto; padding: 8px; flex-direction: column; align-items: stretch; gap: 6px; }
+.ed .preset i { display: block; height: 30px; border-radius: 2px; background: linear-gradient(var(--ink) 0 0) 6px 7px / 46% 4px no-repeat, linear-gradient(var(--line-strong) 0 0) 6px 17px / 30% 3px no-repeat, repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 3px) right 6px top 7px / 34% 16px no-repeat, #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.ed .preset span { font-size: 12px; color: var(--muted); }
+.ed .file-btn { height: 28px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid var(--be); border-radius: 6px; background: var(--surface); white-space: nowrap; }
+
+.ed .seg { display: flex; border: 1px solid var(--be); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.ed .seg span { flex: 1; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0 6px; color: var(--muted); white-space: nowrap; }
+.ed .seg span + span { border-left: 1px solid var(--be); }
+.ed .seg span.on { background: var(--ink); color: #fff; }
+
+.ed .check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ed .check input { margin: 0; }
+.ed .printbar { display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.ed .printbar .copies { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.ed .printbar .copies .in { width: 64px; }
+.ed .dlg { width: 300px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+.ed .dlg .row { display: flex; gap: 8px; margin-top: 12px; }
+.ed .dlg .row2 { grid-template-columns: 1fr 90px; }
+
+@media (max-width: 760px) {
+  main { padding: 28px 16px 60px; }
+  .states { grid-template-columns: 1fr; }
+  .states .what { border-right: 0; }
+  .states > div:nth-child(2) { border-top: 1px solid var(--line); }
+  .compare { grid-template-columns: 1fr; }
+  .compare .hd { display: none; }
+  .ed .pnl, .ed .pnl.wide, .ed .dlg { width: 100%; }
+  .ed .printbar { flex-wrap: wrap; height: auto; padding: 10px 14px; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Fields you can barely see</h1>
+<p class="lede">Study for the edges of the editor's controls. When the palette was written down on 2026-12-04, one thing was left unsettled: fields and buttons are drawn with <code>--line</code>, 1.27 : 1 on the panel. This page sets out what WCAG asks of those edges, which controls fall short, and ways to fix them. E1, B2, R1 and U1 were chosen on 2026-12-04, and built in 0.8; see the end.</p>
+<p>Ratios are WCAG 2's contrast ratio, worked out from the hex values. The mocks use the editor's own styles, copied.</p>
+
+<!-- ======================================================================= -->
+<h2>What WCAG asks</h2>
+<p>From W3C's guidance, which explains the criteria and shows examples that pass and fail. These points are what the pages say, in my words:</p>
+<ul class="src">
+  <li>A control has to show that it's there, and what state it's in, at 3 : 1 against the colours next to it. Inactive controls are exempt, and so is a control the browser draws that the page hasn't restyled. <a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">Understanding 1.4.11, Non-text Contrast</a>, "User Interface Components".</li>
+  <li><strong>Buttons:</strong> a button whose words or icon show it's a button doesn't need an edge, so its edge isn't held to 3 : 1. W3C encourages edges but doesn't require them. Same page, "Boundaries".</li>
+  <li><strong>Text fields:</strong> whatever shows where the field is has to reach 3 : 1. That can be a border all round, a line along the bottom, or a fill that differs from the background. Same page, "Examples": text input, minimal text input, and text input using a background colour.</li>
+  <li><strong>Hover</strong> needn't reach 3 : 1, but mustn't make the control lose contrast. Same page, "Hover states".</li>
+  <li><strong>Focus:</strong> the focus indicator has to reach 3 : 1 against the colours next to it. 1.4.11 doesn't compare the focused field with the unfocused one. A stricter criterion does, at AAA: an indicator at least as big as a 2 px line round the control, whose pixels change by 3 : 1. <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">Understanding 2.4.13, Focus Appearance</a>. The project's floor is AA, so this one is a choice, not a requirement.</li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2>What's on screen</h2>
+<p>Every kind of control in the editor, from <code>style.css</code>, <code>index.html</code> and <code>app.mjs</code>. "Panel" is <code>#fbfbfa</code>, behind both side panels and the data panel. The print bar and the printer settings dialog are white.</p>
+<div class="tablewrap">
+<table class="facts">
+  <tr><th>Control</th><th>Where, for example</th><th>Shown by</th><th class="r">Edge now</th><th>Needs 3 : 1?</th></tr>
+  <tr><td>Text and number fields</td><td>Length, template name, X Y W H, size, field values in Data, copies, the printer's address and port</td><td>its edge only</td><td class="r fail">1.27 panel · 1.32 white</td><td>Yes</td></tr>
+  <tr><td>Text box</td><td>a text element's words</td><td>its edge only</td><td class="r fail">1.27</td><td>Yes</td></tr>
+  <tr><td>Drop-down lists</td><td>Tape, font, barcode type, a field's column, printer model</td><td>its value, and the browser's arrow in the text colour</td><td class="r">1.27 · 1.32</td><td>My reading: the arrow shows it, as words show a button. W3C doesn't cover lists directly. They look like fields and should match them.</td></tr>
+  <tr><td>Buttons with words</td><td>Save, Choose…, Get, Test connection, + Text, quick layouts</td><td>words</td><td class="r">1.27 · 1.32</td><td>No</td></tr>
+  <tr><td>Chips</td><td>the printer, a new version</td><td>words, and a dot</td><td class="r">1.32 on white</td><td>No</td></tr>
+  <tr><td>Load data…</td><td>the Data panel</td><td>words</td><td class="r">1.27</td><td>No</td></tr>
+  <tr><td>Segmented controls</td><td>text direction, units, colour, threshold or dither</td><td>words; the chosen one filled black</td><td class="r">1.27 · chosen 17.8</td><td>No: the choice is shown at 17.8</td></tr>
+  <tr><td>Icon buttons</td><td>undo, align, an element's actions</td><td>the icon, muted</td><td class="r">no edge · icon 5.05</td><td>No</td></tr>
+  <tr><td>Checkboxes</td><td>cut each label, the rows to print</td><td>drawn by the browser, not restyled</td><td class="r">the browser's</td><td>Exempt</td></tr>
+  <tr><td>Slider</td><td>an image's threshold level</td><td>its handle and fill, black</td><td class="r">17.8</td><td>No</td></tr>
+</table>
+</div>
+<p class="note below">So the fields are the problem: text, number and the text box, with the lists alongside them. On white, in the print bar and the printer settings, they're 1.32, and Copies is hard to find at all. Buttons pass on their words. Dividers, the frame round the data table and the image's frame aren't controls, so they stay as they are.</p>
+
+<h3>Found while checking</h3>
+<p>The image's address field (<em>or an address: https://…</em>) doesn't look like the other fields. It's <code>type="url"</code>, and the rule in <code>style.css</code> that styles fields names only <code>text</code> and <code>number</code>. So the browser draws it: square corners, a sunken 2 px edge in <code>#767676</code> (4.39 on the panel), and 12 px text. Checked in the editor, in the browser pane's Chromium. It passes on contrast, but it's a mismatch whichever way the edges go.</p>
+
+<!-- ======================================================================= -->
+<h2>One grey is already there</h2>
+<p>The editor has four greys between the panel and the text. Two are below 3 : 1, and the next one up is <code>--faint</code>. Since 0.8 it draws only the printer chip's grey dot and ring, the marks that aren't text and need 3 : 1.</p>
+<table class="facts">
+  <tr><th>Grey</th><th>Used for</th><th class="r">Panel</th><th class="r">White</th></tr>
+  <tr><td><span class="sw" style="background:#e2e0dc"></span><code>#e2e0dc</code> <code>--line</code></td><td>dividers; field and button edges</td><td class="r fail">1.27</td><td class="r fail">1.32</td></tr>
+  <tr><td><span class="sw" style="background:#cbc8c2"></span><code>#cbc8c2</code> <code>--line-strong</code></td><td>edges on hover; the printable area</td><td class="r fail">1.61</td><td class="r fail">1.67</td></tr>
+  <tr><td><span class="sw" style="background:#8c8881"></span><code>#8c8881</code> <code>--faint</code></td><td>the printer's grey dot and ring</td><td class="r">3.41</td><td class="r">3.53</td></tr>
+  <tr><td><span class="sw" style="background:#6f6c66"></span><code>#6f6c66</code> <code>--muted</code></td><td>labels, hints, readouts</td><td class="r">5.05</td><td class="r">5.23</td></tr>
+</table>
+<p class="note below">The proposals below use <code>--faint</code> for every edge that has to reach 3 : 1, so its job becomes "marks that aren't text, at 3 : 1". A new grey just over the line, <code>#94918b</code> at 3.04, would be a shade lighter, but it would make a fifth grey with almost no margin.</p>
+
+<!-- ======================================================================= -->
+<h2>The proposals at a glance</h2>
+<p>Each sample sits on the panel unless it says otherwise. The recommended column is the set I'd build.</p>
+<div class="compare ed v-now">
+  <div class="hd">Part</div><div class="hd">Now</div><div class="hd">Recommended</div><div class="hd">Alternative</div>
+
+  <div class="tok">Field edges<small>text, number, text box, lists</small></div>
+  <div><div class="well"><span class="in">50</span></div>
+    <div class="meta"><code>--line</code> · 1.27, 1.32 on white</div></div>
+  <div class="v-e1"><div class="well"><span class="in">50</span></div>
+    <div class="meta"><strong>E1</strong> · all round in <code>--faint</code> · 3.41, 3.53 on white</div></div>
+  <div class="v-e2"><div class="well"><span class="in">50</span></div>
+    <div class="meta"><strong>E2</strong> · the bottom edge in <code>--faint</code>, 3.41; the rest as now</div></div>
+
+  <div class="tok">Button edges<small>buttons, chips, segments, Load data…</small></div>
+  <div><div class="well"><span class="btn">Save</span></div>
+    <div class="meta"><code>--line</code> · passes on its words</div></div>
+  <div><div class="well"><span class="btn">Save</span></div>
+    <div class="meta"><strong>B1</strong> · as now</div></div>
+  <div class="v-b2"><div class="well"><span class="btn">Save</span></div>
+    <div class="meta"><strong>B2</strong> · <code>--faint</code>, like the fields · 3.41</div></div>
+
+  <div class="tok">Focus on a field<small>clicked or tabbed to</small></div>
+  <div><div class="well"><span class="in f-now">50<span class="caret"></span></span></div>
+    <div class="meta">blue edge and a soft glow · 4.55; a change of 3.57 from today's edge</div></div>
+  <div class="v-e1"><div class="well"><span class="in f-r1">50<span class="caret"></span></span></div>
+    <div class="meta"><strong>R1</strong> · the editor's keyboard ring, 2 px blue · 4.55</div></div>
+  <div class="v-e1"><div class="well"><span class="in f-now">50<span class="caret"></span></span></div>
+    <div class="meta"><strong>R2</strong> · as now, on E1 edges: 4.55 against the panel, as 1.4.11 asks, but a change of only 1.33</div></div>
+
+  <div class="tok">Address field<small>an image's web address</small></div>
+  <div><div class="well"><span class="in ua">or an address: https://…</span></div>
+    <div class="meta">the browser's own style</div></div>
+  <div class="v-e1"><div class="well"><span class="in" style="color:#757575">or an address: https://…</span></div>
+    <div class="meta"><strong>U1</strong> · styled like the other fields</div></div>
+  <div><div class="meta" style="margin:0">A fix, needed whichever way the edges go.</div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>E · Field edges</h2>
+
+<h3>E1 · All round, in the faint grey <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p>Text and number fields, the text box and the drop-down lists take <code>--faint</code> for their whole edge: 3.41 on the panel, 3.53 on white. The fields then read as places to type or choose, and the buttons beside them stay light.</p>
+<p class="note"><strong>For:</strong> meets 1.4.11 with margin; no new colour; one rule in <code>style.css</code>. A darker edge for "type here" and a light one for "press" also helps tell fields and buttons apart. <strong>Against:</strong> the panels get busier. The properties panel has up to a dozen fields, and the Label section goes from almost no lines to four boxes.</p>
+
+<h3>E2 · A line along the bottom</h3>
+<p>The bottom edge takes <code>--faint</code>, and the other three sides stay <code>--line</code>. W3C's own example of a minimal text field is drawn this way.</p>
+<p class="note"><strong>For:</strong> lighter than E1; the panels keep most of their calm. <strong>Against:</strong> with 6 px corners, the browser blends the dark bottom into the light sides round each corner, which looks fussy at 1 px; square corners would fix that, but only fields would have them. A drop-down list with a line under it looks like a text field.</p>
+
+<h3>E3 · Keep them, and record an exception</h3>
+<p>The edges stay at 1.27, and the documents record why. The project allows exceptions that come with a reason.</p>
+<p class="note"><strong>For:</strong> nothing changes. <strong>Against:</strong> there's no good reason to give. Every field has a label above it, but WCAG asks that the field itself can be found, and Copies on the white print bar, at 1.32, nearly can't be.</p>
+
+<h3>The editor in each</h3>
+<p class="note">The Label section and a few properties on the panel, the print bar and the printer settings on white. Buttons and segments are as today in every row.</p>
+<div class="states">
+  <div class="what"><b>Now</b>1.27 : 1, 1.32 on white</div>
+  <div class="scene ed v-now">
+    <div class="pnl"><section><h4 class="ph">Label</h4>
+        <div class="field">Tape<span class="in list">62 mm continuous · black/red</span></div>
+        <div class="row2"><div class="field">Length (mm)<span class="in">50</span></div><div class="field">Printable<span class="readout">58.9 mm wide</span></div></div>
+        <div class="field">Text direction<span class="seg"><span class="on">Across tape</span><span>Along tape</span></span></div></section>
+      <section><h4 class="ph">Text</h4>
+        <div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in">2</span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div>
+        <div class="row2"><div class="field">Font<span class="in list">Sans</span></div><div class="field">Size<span class="in">0</span></div></div></section></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="printbar"><span class="copies">Copies<span class="in">1</span></span><span class="check"><input type="checkbox" checked tabindex="-1" aria-hidden="true">Cut each label</span><span class="btn">Save PNG</span><span class="primary">Print 1 label</span></div>
+      <div class="dlg"><h4 class="ph">Printer</h4>
+        <div class="field">Address<span class="in">label-printer</span></div>
+        <div class="row2"><div class="field">Model<span class="in list">QL-820NWB</span></div><div class="field">Port<span class="in">9100</span></div></div>
+        <div class="row"><span class="btn">Test connection</span></div></div>
+    </div>
+  </div>
+
+  <div class="what"><b>E1 · all round</b><span class="rec">recommended</span> <span class="rec">chosen</span><br>3.41 : 1, 3.53 on white</div>
+  <div class="scene ed v-now v-e1">
+    <div class="pnl"><section><h4 class="ph">Label</h4>
+        <div class="field">Tape<span class="in list">62 mm continuous · black/red</span></div>
+        <div class="row2"><div class="field">Length (mm)<span class="in">50</span></div><div class="field">Printable<span class="readout">58.9 mm wide</span></div></div>
+        <div class="field">Text direction<span class="seg"><span class="on">Across tape</span><span>Along tape</span></span></div></section>
+      <section><h4 class="ph">Text</h4>
+        <div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in">2</span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div>
+        <div class="row2"><div class="field">Font<span class="in list">Sans</span></div><div class="field">Size<span class="in">0</span></div></div></section></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="printbar"><span class="copies">Copies<span class="in">1</span></span><span class="check"><input type="checkbox" checked tabindex="-1" aria-hidden="true">Cut each label</span><span class="btn">Save PNG</span><span class="primary">Print 1 label</span></div>
+      <div class="dlg"><h4 class="ph">Printer</h4>
+        <div class="field">Address<span class="in">label-printer</span></div>
+        <div class="row2"><div class="field">Model<span class="in list">QL-820NWB</span></div><div class="field">Port<span class="in">9100</span></div></div>
+        <div class="row"><span class="btn">Test connection</span></div></div>
+    </div>
+  </div>
+
+  <div class="what"><b>E2 · bottom line</b>3.41 : 1 along the bottom; sides 1.27</div>
+  <div class="scene ed v-now v-e2">
+    <div class="pnl"><section><h4 class="ph">Label</h4>
+        <div class="field">Tape<span class="in list">62 mm continuous · black/red</span></div>
+        <div class="row2"><div class="field">Length (mm)<span class="in">50</span></div><div class="field">Printable<span class="readout">58.9 mm wide</span></div></div>
+        <div class="field">Text direction<span class="seg"><span class="on">Across tape</span><span>Along tape</span></span></div></section>
+      <section><h4 class="ph">Text</h4>
+        <div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in">2</span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div>
+        <div class="row2"><div class="field">Font<span class="in list">Sans</span></div><div class="field">Size<span class="in">0</span></div></div></section></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="printbar"><span class="copies">Copies<span class="in">1</span></span><span class="check"><input type="checkbox" checked tabindex="-1" aria-hidden="true">Cut each label</span><span class="btn">Save PNG</span><span class="primary">Print 1 label</span></div>
+      <div class="dlg"><h4 class="ph">Printer</h4>
+        <div class="field">Address<span class="in">label-printer</span></div>
+        <div class="row2"><div class="field">Model<span class="in list">QL-820NWB</span></div><div class="field">Port<span class="in">9100</span></div></div>
+        <div class="row"><span class="btn">Test connection</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>B · Button edges</h2>
+
+<h3>B1 · As now <span class="rec">recommended</span></h3>
+<p>Buttons, chips, segmented controls and <em>Load data…</em> keep <code>--line</code>, darkening to <code>--line-strong</code> on hover. Their words show what they are, which is all WCAG asks.</p>
+<p class="note"><strong>For:</strong> the editor's quiet look stays where most of the controls are: eight quick layouts, five Add buttons and the segments. With E1, the difference between field and button means something. <strong>Against:</strong> two edge greys for controls instead of one.</p>
+
+<h3>B2 · Like the fields <span class="rec">chosen</span></h3>
+<p>Every control's edge takes <code>--faint</code>, and hover darkens to <code>--muted</code>, since <code>--line-strong</code> would be lighter than the edge it replaces.</p>
+<p class="note"><strong>For:</strong> one rule for every edge; nothing has to be explained. <strong>Against:</strong> goes beyond what's required. The Quick layouts panel becomes a grid of dark boxes, and the light, tool-like look goes with it.</p>
+
+<h3>The editor in each, with E1 fields</h3>
+<div class="states">
+  <div class="what"><b>B1 · as now</b><span class="rec">recommended</span>Buttons 1.27; fields 3.41</div>
+  <div class="scene ed v-now v-e1">
+    <div class="pnl"><section><h4 class="ph">Quick layouts</h4>
+        <div class="presets"><span class="btn preset"><i></i><span>Price tag + barcode</span></span><span class="btn preset hover"><i></i><span>Price tag + QR</span></span></div></section>
+      <section><h4 class="ph">Templates</h4>
+        <div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div></section></div>
+    <div class="pnl wide"><section><h4 class="ph">Elements</h4>
+        <div class="add-row"><span class="btn small">+ Text</span><span class="btn small">+ QR</span><span class="btn small">+ Barcode</span><span class="btn small">+ Image</span><span class="btn small">+ Box</span></div></section>
+      <section><h4 class="ph">Data</h4>
+        <span class="file-btn">Load data…</span></section></div>
+  </div>
+
+  <div class="what"><b>B2 · like the fields</b><span class="rec">chosen</span><br>Everything 3.41</div>
+  <div class="scene ed v-now v-e1 v-b2">
+    <div class="pnl"><section><h4 class="ph">Quick layouts</h4>
+        <div class="presets"><span class="btn preset"><i></i><span>Price tag + barcode</span></span><span class="btn preset hover"><i></i><span>Price tag + QR</span></span></div></section>
+      <section><h4 class="ph">Templates</h4>
+        <div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div></section></div>
+    <div class="pnl wide"><section><h4 class="ph">Elements</h4>
+        <div class="add-row"><span class="btn small">+ Text</span><span class="btn small">+ QR</span><span class="btn small">+ Barcode</span><span class="btn small">+ Image</span><span class="btn small">+ Box</span></div></section>
+      <section><h4 class="ph">Data</h4>
+        <span class="file-btn">Load data…</span></section></div>
+  </div>
+</div>
+<p class="note below">The second quick layout is hovered in both rows.</p>
+
+<!-- ======================================================================= -->
+<h2>R · Focus on a field</h2>
+<p>Today a focused field turns its edge blue and adds a pale glow. From the light edge, that's a change of 3.57. From an E1 edge it's 1.33, because <code>--faint</code> and the blue are nearly as dark as each other. The blue still reaches 4.55 against the panel, so it passes 1.4.11. The caret also shows where focus is, and W3C counts that. But the moment of focus is easier to miss.</p>
+
+<h3>R1 · The editor's keyboard ring <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p>A focused field keeps its grey edge and gets the ring everything else already uses from the keyboard: 2 px of blue, 1 px outside the edge. Fields show it for the mouse too, as now.</p>
+<p class="note"><strong>For:</strong> one focus look across the editor. The ring's pixels change from the panel to blue, 4.55, over 2 px all round, which also meets 2.4.13 at AAA. <strong>Against:</strong> stronger than the soft glow. Where a field sits right at the edge of a scrolling area, the ring needs 3 px of room or it's clipped. The Data panel's fields have exactly 3 px, which should be checked when it's built.</p>
+
+<h3>R2 · As now</h3>
+<p>Blue edge and the glow, on the darker edge.</p>
+<p class="note"><strong>For:</strong> no change; passes AA. <strong>Against:</strong> with E1, focus moving between fields is a small shift in hue, not lightness.</p>
+
+<div class="states">
+  <div class="what"><b>Today</b>Light edges, today's focus. Y is focused.</div>
+  <div class="scene ed v-now"><div class="pnl"><section><div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in f-now">2<span class="caret"></span></span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div></section></div></div>
+
+  <div class="what"><b>R2 with E1</b>Change on focus 1.33</div>
+  <div class="scene ed v-now v-e1"><div class="pnl"><section><div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in f-now">2<span class="caret"></span></span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div></section></div></div>
+
+  <div class="what"><b>R1 with E1</b><span class="rec">recommended</span> <span class="rec">chosen</span><br>Ring 4.55, 2 px</div>
+  <div class="scene ed v-now v-e1"><div class="pnl"><section><div class="row4"><div class="field">X<span class="in">2</span></div><div class="field">Y<span class="in f-r1">2<span class="caret"></span></span></div><div class="field">W<span class="in">40</span></div><div class="field">H<span class="in">10</span></div></div></section></div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>Chosen, 2026-12-04, and built</h2>
+<p>E1, B2, R1 and U1. B2 was chosen over the recommendation, so every control has the same edge.</p>
+<ol class="decide">
+  <li>Field edges: <strong>E1</strong> all round. E2 a bottom line, and E3 keep them and record an exception, were not taken.</li>
+  <li>Button edges: <strong>B2</strong> like the fields, hover darkening to <code>--muted</code>. Buttons that are plain until hovered (icons, the app's name, saved templates) show the <code>--faint</code> edge on hover. B1, as now, was not taken.</li>
+  <li>Focus on a field: <strong>R1</strong> the keyboard ring. R2, as now, was not taken.</li>
+  <li>The image's address field: <strong>U1</strong>, styled like the other fields. Building it showed that what's typed in it was also 12 px and grey, since it sits one level deeper than the fields the text rule names; that's fixed too.</li>
+</ol>
+<p class="note">In <code>style.css</code>, <code>--line</code> is left for dividers and frames, <code>--line-strong</code> for the printable area's outline, and <code>--faint</code> is for marks that aren't text, at 3 : 1. The palette in <code>docs/development.md</code>, under Design, says the same. The README's screenshots weren't retaken for this; they wait for a bigger change.</p>
+
+</main>
+</body>
+</html>

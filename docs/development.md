@@ -344,7 +344,7 @@ Snapping works in millimetres. Targets are the printable area's edges and centre
 
 ## Design
 
-The editor's look is settled in the studies in `design/`, and its colours are the variables at the top of `app/static/style.css`. Text needs a contrast of at least 4.5:1 on every background it's used on, and marks such as dots, rings and handles 3:1, worked out with WCAG 2's formula from the hex values (`design/editor-contrast.html`, chosen 2026-12-04). Colour is never the only sign: warnings carry a ⚠, done carries a ✓, and the printer chip says its state in words.
+The editor's look is settled in the studies in `design/`, and its colours are the variables at the top of `app/static/style.css`. Text needs a contrast of at least 4.5:1 on every background it's used on, and marks such as dots, rings, handles and the edges of controls 3:1, worked out with WCAG 2's formula from the hex values (`design/editor-contrast.html` and `design/control-edges.html`, both chosen 2026-12-04). Colour is never the only sign: warnings carry a ⚠, done carries a ✓, and the printer chip says its state in words.
 
 | Colour | Token | Role | On bg | On panel | On white | Lowest where used |
 |---|---|---|---|---|---|---|
@@ -352,20 +352,20 @@ The editor's look is settled in the studies in `design/`, and its colours are th
 | `#fbfbfa` | `--panel` | Top bar, side panels, data panel, strip under the label | — | — | — | — |
 | `#ffffff` | `--surface` | Fields, buttons, chips, the data table, print bar, dialogs | — | — | — | — |
 | `#e7e5e1` | `--stage` | Behind the label | — | — | — | — |
-| `#e2e0dc` | `--line` | Dividers; edges of fields, buttons and chips | — | 1.27 | 1.32 | — |
-| `#cbc8c2` | `--line-strong` | Edges on hover; the printable area's outline | — | 1.61 | 1.67 | — |
+| `#e2e0dc` | `--line` | Dividers; frames round the data table, an image, dialogs and About. Not for the edges of controls | — | 1.27 | 1.32 | — |
+| `#cbc8c2` | `--line-strong` | The printable area's outline | — | 1.61 | 1.67 | — |
 | `#1c1b1a` | `--text` | Text; success messages, with a ✓; code | 15.5 | 16.6 | 17.2 | 14.7, behind code |
-| `#6f6c66` | `--muted` | Labels, headings, hints, readouts; counts, row numbers, element kinds, empty lists | 4.72 | 5.05 | 5.23 | 4.54, a selected element |
+| `#6f6c66` | `--muted` | Labels, headings, hints, readouts; counts, row numbers, element kinds, empty lists; a control's edge on hover | 4.72 | 5.05 | 5.23 | 4.54, a selected element |
 | `#d42b20` | `--red` | Prints red; errors and printer trouble in words | 4.55 | 4.87 | 5.04 | 4.87, the panel |
 | `#965b0a` | `--warn` | Warnings under the label, with a ⚠ | 4.99 | 5.34 | 5.53 | 5.34, the panel |
 | `#141414` | `--ink` | Primary button and selected segment (white text on it, 18.4), print progress, checkboxes | 16.6 | 17.8 | 18.4 | — |
-| `#2f6fdf` | `--accent` | Selection and keyboard focus. Text only on the label: blank captions on a white backing, and white on it for "Editing" (4.71) | 4.25 | 4.55 | 4.71 | 4.71, white |
+| `#2f6fdf` | `--accent` | Selection and focus. Text only on the label: blank captions on a white backing, and white on it for "Editing" (4.71) | 4.25 | 4.55 | 4.71 | 4.71, white |
 | `#2f8f4e` | `--ok` | The printer's ready dot. Not for text | 3.67 | 3.93 | 4.07 | 4.07, the chip |
-| `#8c8881` | `--faint` | The printer's grey dot and ring. Not for text | 3.18 | 3.41 | 3.53 | 3.53, the chip |
+| `#8c8881` | `--faint` | Edges of fields, buttons, chips and segmented controls; the printer's grey dot and ring. Not for text | 3.18 | 3.41 | 3.53 | 3.41, the panel |
 
 Tints written in place rather than as variables: `#eef3fd` the current data row, `#e9effb` a selected element in the list, `#f1f0ed` an element in the list when hovered, `#f6f5f3` a data row when hovered, `#efede9` behind code.
 
-Not settled: field and button edges are `--line`, 1.27:1 on the panel, where WCAG asks 3:1 for the edge that shows where a control is. That would need a study of its own.
+Every field, button, chip and segmented control is edged in `--faint`, 3.41:1 on the panel. WCAG asks 3:1 of a field's edge, the only sign of where it is. A button's words are enough for WCAG, but buttons take the same edge so every control looks alike. Hover darkens the edge to `--muted`. Buttons that are plain until hovered, such as icons, the app's name and saved templates, show the `--faint` edge on hover. A focused field keeps its edge and shows the focus ring (`design/control-edges.html`).
 
 Text sizes, in the system's own interface font (`system-ui`) and, for code and row numbers, its monospace font:
 
@@ -386,7 +386,7 @@ Tab reaches every control, and three places with many items are one stop each, s
 
 Copy, cut and paste keep the copied elements as JSON in the browser's storage (`oh-brother:clipboard`), not on the system clipboard, which a page may read only with permission. That's why a paste works between the app's windows and nowhere else. What comes back is tidied like a template's elements (`elements.tidyElements()`), since another window, or anything else with access to the storage, wrote it. Ctrl+C and Ctrl+X leave the browser's own copy alone while text is selected on the page.
 
-For screen readers, buttons that show only a symbol have an `aria-label`, segmented buttons and selectable rows say whether they're on (`aria-pressed`), each element is named by `describe()`, and warnings are a live region. `h()` writes `true` and `false` out in full for `aria-` attributes, where other attributes are simply present or absent. One rule in `style.css` draws the focus ring, and only for focus that came from the keyboard (`:focus-visible`).
+For screen readers, buttons that show only a symbol have an `aria-label`, segmented buttons and selectable rows say whether they're on (`aria-pressed`), each element is named by `describe()`, and warnings are a live region. `h()` writes `true` and `false` out in full for `aria-` attributes, where other attributes are simply present or absent. One rule in `style.css` draws the focus ring, 2 px of `--accent` 1 px outside the control, and only for focus that came from the keyboard (`:focus-visible`). Fields show the same ring however they got focus, from a rule beside the field styles, since the caret goes there either way.
 
 None of this has been tried with a screen reader, and the keys have been tried in Chromium only.
 

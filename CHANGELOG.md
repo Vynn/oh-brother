@@ -27,8 +27,13 @@ Oh-Brother builds itself the first time it starts, on every system, Windows incl
 - MarkupSafe is built for each system, so the shared packages come out the same wherever they're built. A build on Windows no longer adds colorama, which the app doesn't use.
 - After its first start, the app starts faster: Python keeps the code it compiles in the folder. Measured on Linux, loading its code went from about 0.5 s to about 0.2 s.
 - Text in the editor that was too light to read easily is darker. Category counts, row numbers, element kinds, hints, an image's details and the notes in empty lists take the grey that labels use; warnings are a darker amber; "Saved" and "Printer reachable" are in the text colour with a ✓, as the print bar already was; captions on blank elements sit on white, clear of the hatching; and field names in the Data hint are in the text colour. All text now has a contrast of at least 4.5:1 (study: `design/editor-contrast.html`). The editor's colours, text sizes and layout are written down in the development notes.
+- Fields, buttons, chips and segmented controls have a darker edge, so a field is easy to find. Copies, in the print bar, was barely visible. The edges were 1.27:1 against the panel and are now 3.41:1, which WCAG asks of a field's edge; buttons take the same edge, so every control looks alike. A field you click into shows the same blue ring as anything reached with the keyboard, where it used to turn its edge blue with a pale glow (study: `design/control-edges.html`).
 - The README has "Where to keep it" in place of "Thumbdrives", and a "Building" section. "Updating" also covers copying a new version over the old folder. It also says what the browser keeps after the folder is deleted, and that the app and its build are plain source.
 - The licence is stated as GPL-3.0-or-later. The README and the development notes used to say GPL-3.0; the licence text itself is the same.
+
+### Fixed
+
+- An image's web address field looks like the other fields. It was drawn in the browser's own style, square and sunken, and what was typed in it was small and grey.
 
 ## 0.7.1 · 2026-12-02
 

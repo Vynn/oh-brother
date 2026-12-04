@@ -9,13 +9,12 @@
   --line-strong: #cbc8c2;
   --text: #1c1b1a;
   --muted: #6f6c66;
-  --faint: #a19d96;
+  --faint: #8c8881;           /* the printer's grey dot and ring only: not for text (design/editor-contrast.html) */
   --ink: #141414;
   --red: #d42b20;
-  --red-soft: #fbe9e7;
   --accent: #2f6fdf;          /* selection and keyboard focus only */
   --ok: #2f8f4e;
-  --warn: #a8660b;
+  --warn: #965b0a;
   --stage: #e7e5e1;
   --radius: 6px;
   --font: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
@@ -31,7 +30,7 @@ body {
   display: flex; flex-direction: column;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
-code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 0 3px; border-radius: 3px; }
+code { font-family: var(--mono); font-size: 12px; color: var(--text); background: #efede9; padding: 0 3px; border-radius: 3px; }
 
 /* ---- top bar ---------------------------------------------------------- */
 .topbar {
@@ -185,19 +184,19 @@ button:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible,
   transform: rotate(-45deg); transition: transform .12s;
 }
 .preset-cat[open] summary::before { transform: rotate(45deg); }
-.preset-cat summary .count { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
-.preset-cat summary:hover .count { color: var(--muted); }
+.preset-cat summary .count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.preset-cat summary:hover .count { color: var(--text); }
 .preset-cat .presets { padding: 2px 0 10px; }
 
 .tpl-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .tpl-list li { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
 .tpl-list li button.name { flex: 1; text-align: left; border-color: transparent; background: none; padding: 0 6px; }
 .tpl-list li button.name:hover { background: var(--surface); border-color: var(--line); }
-.tpl-list .empty { color: var(--faint); padding: 4px 0; }
+.tpl-list .empty { color: var(--muted); padding: 4px 0; }
 /* Samples: below your own templates, quieter, with no delete button */
 .tpl-list li.own + li.sample { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
 .tpl-list li.sample button.name { color: var(--muted); }
-.tpl-list li.sample .prefix { color: var(--faint); }
+.tpl-list li.sample .prefix { color: var(--muted); }
 .status.tpl-status { margin-top: 6px; }   /* .status, later in this file, sets margin: 0 */
 
 /* ---- centre ----------------------------------------------------------- */
@@ -240,9 +239,11 @@ button:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible,
   background: repeating-linear-gradient(-45deg, rgba(47,111,223,.13) 0 1px, transparent 1px 6px);
 }
 .box.blank::after {
-  content: attr(data-blank); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; white-space: nowrap; pointer-events: none;
+  content: attr(data-blank); position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  max-width: 100%; box-sizing: border-box; overflow: hidden; white-space: nowrap; pointer-events: none;
   font: 500 10px/1 var(--font); color: var(--accent);
+  /* A white backing, so the hatching doesn't cross the words: 4.71:1 */
+  background: var(--surface); padding: 3px 5px; border-radius: 3px;
 }
 .box.blank.sel { outline: 1.5px solid var(--accent); }
 .box.blank.editing { outline: 2px solid var(--accent); }
@@ -283,7 +284,7 @@ table { border-collapse: collapse; }
 .fields td { padding: 3px 8px 3px 0; vertical-align: middle; }
 .fields td:first-child { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .fields input, .fields select { width: 180px; }
-.fields .none td { font-family: var(--font); color: var(--faint); }
+.fields .none td { font-family: var(--font); color: var(--muted); }
 
 .rows-wrap { flex: 1; min-width: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-height: 26vh; }
 .rows { width: 100%; font-size: 12px; }
@@ -293,7 +294,7 @@ table { border-collapse: collapse; }
 .rows tbody tr { cursor: pointer; scroll-margin-top: 28px; }   /* clear of the heading row when scrolled to */
 .rows tbody tr:focus-visible { outline-offset: -2px; }
 .rows tbody tr:hover td { background: #f6f5f3; }
-.rows td.n { color: var(--faint); font-family: var(--mono); }
+.rows td.n { color: var(--muted); font-family: var(--mono); }
 
 .printbar {
   display: flex; align-items: center; gap: 16px;
@@ -311,9 +312,10 @@ table { border-collapse: collapse; }
 .print-progress[hidden] { display: none; }
 .printbar .check, .printbar .status { white-space: nowrap; }
 .status { color: var(--muted); font-size: 12px; margin: 0; }
-.status.ok { color: var(--ok); }
-/* A print in progress, or printed: the text colour, with a ✓ in the words.
-   The green above is 4.1:1, too light for text (design/print-bar.html). */
+/* Done, a print in progress, or printed: the text colour, with a ✓ in the
+   words. The green is 4.1:1, too light for text, so it's kept for the
+   printer's ready dot (design/print-bar.html, design/editor-contrast.html). */
+.status.ok { color: var(--text); }
 .status.now { color: var(--text); }
 .status.err { color: var(--red); }
 /* Template, data and image messages take no room until there is one */
@@ -341,16 +343,16 @@ table { border-collapse: collapse; }
 .el-list li.sel { background: #e9effb; }
 .el-list .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--ink); flex: none; }
 .el-list .swatch.red { background: var(--red); }
-.el-list .kind { font-size: 11px; color: var(--faint); width: 60px; flex: none; text-transform: uppercase; letter-spacing: .04em; }
+.el-list .kind { font-size: 11px; color: var(--muted); width: 60px; flex: none; text-transform: uppercase; letter-spacing: .04em; }
 .el-list .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .el-list .acts { display: none; }
 .el-list li:hover .acts, .el-list li.sel .acts { display: flex; }
-.el-list .empty { color: var(--faint); cursor: default; }
+.el-list .empty { color: var(--muted); cursor: default; }
 .el-list .empty:hover { background: none; }
 
 .props:empty { display: none; }
 .props .num4 input { padding: 0 6px; }
-.props .sub { margin-top: 4px; font-size: 11px; color: var(--faint); }
+.props .sub { margin-top: 4px; font-size: 11px; color: var(--muted); }
 /* A hint tucked under the field above it. A class, not a style attribute:
    the page's Content-Security-Policy allows styles from this file only. */
 .props .sub.under { margin: -6px 0 10px; }
@@ -377,8 +379,8 @@ dialog::backdrop { background: rgba(20,20,20,.25); }
   background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 10px 10px; filter: grayscale(1);
 }
 .img-pick > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.img-meta { font-size: 11px; color: var(--faint); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.img-pick .none { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--faint); font-size: 11px; background: var(--surface); }
+.img-meta { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.img-pick .none { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); font-size: 11px; background: var(--surface); }
 .img-url { margin-top: 6px; }
 .range-label { display: flex; justify-content: space-between; }
 .range-label span { color: var(--text); font-variant-numeric: tabular-nums; }

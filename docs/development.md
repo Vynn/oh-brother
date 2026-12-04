@@ -27,7 +27,7 @@ The app is plain Python with a plain HTML, CSS and JavaScript front end. The Jav
 | `vendor/<platform>/` | Compiled packages (Pillow and MarkupSafe) | No, built |
 | `private/` | Anything with real personal data | No |
 
-Everything the app and the build write stays in the folder, so deleting it removes them. The app writes only in `data/`, or the folder `--data` names. The build writes only in `runtime/` and `vendor/`. Python keeps the code it compiles in `__pycache__` folders beside the code. An update replaces everything but `data/`, which only the app touches; a self-update, if one comes, has to do the same.
+Everything the app and the build write stays in the folder, so deleting it removes them. The app writes only in `data/`, or the folder `--data` names. The build writes only in `runtime/` and `vendor/`. Python keeps the code it compiles in `__pycache__` folders beside the code. The one thing outside the folder is in the browser: the editor keeps the label being edited, the units, the open quick-layout categories and copied elements in the browser's storage for the app's address (`oh-brother:v1`, `oh-brother:units`, `oh-brother:presets-open`, `oh-brother:clipboard`), and the README says how to clear it. An update replaces everything but `data/`, which only the app touches; a self-update, if one comes, has to do the same.
 
 ## Build and run
 
@@ -342,6 +342,40 @@ These cut sizes are derived from brother_ql's label data, not measured.
 
 Snapping works in millimetres. Targets are the printable area's edges and centre lines, plus every other element's edges and centre lines. The snap distance is 6 screen pixels. Away from any target, positions snap to a 0.5 mm grid, or 0.02 in (0.508 mm) when using inches. Positions are stored to 0.01 mm, so snapped centres stay exact, including after the label is reshaped.
 
+## Design
+
+The editor's look is settled in the studies in `design/`, and its colours are the variables at the top of `app/static/style.css`. Text needs a contrast of at least 4.5:1 on every background it's used on, and marks such as dots, rings and handles 3:1, worked out with WCAG 2's formula from the hex values (`design/editor-contrast.html`, chosen 2026-12-04). Colour is never the only sign: warnings carry a ⚠, done carries a ✓, and the printer chip says its state in words.
+
+| Colour | Token | Role | On bg | On panel | On white | Lowest where used |
+|---|---|---|---|---|---|---|
+| `#f4f3f1` | `--bg` | Page, behind the panels | — | — | — | — |
+| `#fbfbfa` | `--panel` | Top bar, side panels, data panel, strip under the label | — | — | — | — |
+| `#ffffff` | `--surface` | Fields, buttons, chips, the data table, print bar, dialogs | — | — | — | — |
+| `#e7e5e1` | `--stage` | Behind the label | — | — | — | — |
+| `#e2e0dc` | `--line` | Dividers; edges of fields, buttons and chips | — | 1.27 | 1.32 | — |
+| `#cbc8c2` | `--line-strong` | Edges on hover; the printable area's outline | — | 1.61 | 1.67 | — |
+| `#1c1b1a` | `--text` | Text; success messages, with a ✓; code | 15.5 | 16.6 | 17.2 | 14.7, behind code |
+| `#6f6c66` | `--muted` | Labels, headings, hints, readouts; counts, row numbers, element kinds, empty lists | 4.72 | 5.05 | 5.23 | 4.54, a selected element |
+| `#d42b20` | `--red` | Prints red; errors and printer trouble in words | 4.55 | 4.87 | 5.04 | 4.87, the panel |
+| `#965b0a` | `--warn` | Warnings under the label, with a ⚠ | 4.99 | 5.34 | 5.53 | 5.34, the panel |
+| `#141414` | `--ink` | Primary button and selected segment (white text on it, 18.4), print progress, checkboxes | 16.6 | 17.8 | 18.4 | — |
+| `#2f6fdf` | `--accent` | Selection and keyboard focus. Text only on the label: blank captions on a white backing, and white on it for "Editing" (4.71) | 4.25 | 4.55 | 4.71 | 4.71, white |
+| `#2f8f4e` | `--ok` | The printer's ready dot. Not for text | 3.67 | 3.93 | 4.07 | 4.07, the chip |
+| `#8c8881` | `--faint` | The printer's grey dot and ring. Not for text | 3.18 | 3.41 | 3.53 | 3.53, the chip |
+
+Tints written in place rather than as variables: `#eef3fd` the current data row, `#e9effb` a selected element in the list, `#f1f0ed` an element in the list when hovered, `#f6f5f3` a data row when hovered, `#efede9` behind code.
+
+Not settled: field and button edges are `--line`, 1.27:1 on the panel, where WCAG asks 3:1 for the edge that shows where a control is. That would need a study of its own.
+
+Text sizes, in the system's own interface font (`system-ui`) and, for code and row numbers, its monospace font:
+
+- 13 px, line height 1.4: the editor's text and what's typed into fields.
+- 12 px: status messages, warnings, the version, code.
+- 11 px: section headings, in capitals at weight 600; hints under fields; element kinds; an image's details.
+- 10 px: captions on the label, on blank elements and the "Editing" tab.
+
+Layout: a 44 px top bar, then three columns, a 260 px panel on the left, the label in the middle on `--stage`, and a 300 px panel on the right. Panel sections have 14 px of padding top and bottom and 16 px at the sides, with a `--line` between them. Fields, buttons and segmented controls have 6 px corners (`--radius`).
+
 ## Keyboard and screen readers
 
 Tab reaches every control, and three places with many items are one stop each, so Tab doesn't have to pass through every item:
@@ -432,21 +466,23 @@ All from Ubuntu's packages, unmodified, in `app/fonts/`.
 |---|---|---|
 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone) CPython | 3.13.18 (20261026) | PSF-2.0 |
 | [brother-ql-inventree](https://pypi.org/project/brother-ql-inventree/) | 1.3 | GPL-3.0-or-later |
-| Flask | 3.1.3 | BSD-3-Clause |
-| Werkzeug | 3.1.9 | BSD-3-Clause |
-| Jinja2 | 3.1.6 | BSD-3-Clause |
-| MarkupSafe | 3.0.4 | BSD-3-Clause |
-| itsdangerous | 2.2.0 | BSD-3-Clause |
-| click | 8.5.0 | BSD-3-Clause |
-| blinker | 1.9.0 | MIT |
-| Pillow | 13.0.0 | MIT-CMU |
-| qrcode | 8.2 | BSD |
-| python-barcode | 0.16.1 | MIT |
-| packbits | 0.6 | MIT |
-| pyusb | 1.3.1 | BSD-3-Clause |
-| attrs | 26.1.0 | MIT |
+| [Flask](https://pypi.org/project/Flask/) | 3.1.3 | BSD-3-Clause |
+| [Werkzeug](https://pypi.org/project/Werkzeug/) | 3.1.9 | BSD-3-Clause |
+| [Jinja2](https://pypi.org/project/Jinja2/) | 3.1.6 | BSD-3-Clause |
+| [MarkupSafe](https://pypi.org/project/MarkupSafe/) | 3.0.4 | BSD-3-Clause |
+| [itsdangerous](https://pypi.org/project/itsdangerous/) | 2.2.0 | BSD-3-Clause |
+| [click](https://pypi.org/project/click/) | 8.5.0 | BSD-3-Clause |
+| [blinker](https://pypi.org/project/blinker/) | 1.9.0 | MIT |
+| [Pillow](https://pypi.org/project/pillow/) | 13.0.0 | MIT-CMU |
+| [qrcode](https://pypi.org/project/qrcode/) | 8.2 | BSD |
+| [python-barcode](https://pypi.org/project/python-barcode/) | 0.16.1 | MIT |
+| [packbits](https://pypi.org/project/packbits/) | 0.6 | MIT |
+| [pyusb](https://pypi.org/project/pyusb/) | 1.3.1 | BSD-3-Clause |
+| [attrs](https://pypi.org/project/attrs/) | 26.1.0 | MIT |
 
-brother_ql is GPL-3.0-or-later, which is one reason Oh-Brother is GPL-3.0.
+The checksums are kept where the build reads them, not copied here: the runtime's in `runtime.txt`, one for each system's archive, and each package's in the requirements files, beside its version, one for each file PyPI serves for it. [Changing a package](#changing-a-package) says how one is added: taken from the download and compared with its publisher's.
+
+brother_ql is GPL-3.0-or-later, which is one reason Oh-Brother is GPL-3.0-or-later.
 
 The Windows runtime includes Microsoft's Visual C++ runtime (`vcruntime140.dll`, `vcruntime140_1.dll`), as python.org's own Windows Python does.
 

@@ -62,7 +62,7 @@ ol.decide { padding-left: 20px; } ol.decide li { margin: 0 0 8px; max-width: 75c
 <p><strong>Revised, 2026-12-04:</strong> the folder is copied to a computer's disk and run there, no longer straight from a thumbdrive. Each part is now built beside the one it replaces, inside the folder, and the build's working files go in <code>runtime/work</code>; nothing is written outside the folder. Linux x86_64, macOS Apple Silicon and Windows are the <em>default systems</em>; Linux ARM and macOS Intel have <em>extended support</em>, added with <code>--all</code>. On those two, a plain build adds this computer, and asks nothing (section E is replaced). The first run offers three choices, Enter meaning the default systems (section F). What follows otherwise records what was proposed and chosen on 2026-12-03.</p>
 
 <h3>What the build does</h3>
-<p>Proposed, not built.</p>
+<p>Proposed on 2026-12-03, and built in 0.8, as revised above.</p>
 <table class="facts">
   <tr><th>Names</th><td>The output names systems as people do: Linux x86_64, Linux ARM, macOS Apple Silicon, macOS Intel, Windows. Commands use <code>linux-x86_64</code>, <code>linux-aarch64</code>, <code>macos-arm64</code>, <code>macos-x86_64</code>, <code>windows-x86_64</code>.</td></tr>
   <tr><th>First</th><td>The build needs this computer's Python to install packages. When the folder hasn't a current one, <code>build.sh</code> (or <code>build.bat</code>) downloads it first, into a temporary folder, and says so on a line of its own: "Getting Python to run the build". If this computer is one of the systems being built, step 1 copies that Python in; if not, it's removed at the end.</td></tr>

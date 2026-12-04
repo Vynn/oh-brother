@@ -101,7 +101,7 @@ The preview is exactly what prints. If the printer has a tape loaded that the la
 
 ## Where to keep it
 
-The folder is the whole app, and everything it writes stays inside it: your templates and settings in `data`, and Python and the packages in `runtime` and `vendor`. Nothing is installed anywhere else, so deleting the folder removes it all.
+The folder is the whole app, and everything it writes stays inside it: your templates and settings in `data`, and Python and the packages in `runtime` and `vendor`. Nothing is installed anywhere else, so deleting the folder removes it all, but for one thing: your browser keeps the label you were editing, your units, which categories are open and any copied elements, for the app's address (`http://127.0.0.1:8620` unless you chose another port). Clearing that site's data in the browser removes them.
 
 - Keep it on the computer's own disk, in your home folder or Documents, for example. Not in a folder only an administrator can write to, such as Program Files on Windows: the app saves your templates and settings in its own folder.
 - It runs where it is, not from a thumbdrive or another drive that won't run programs; `run.sh` and `run.bat` say so if Python doesn't start. A thumbdrive is fine for carrying it: copy the folder onto the drive, then onto the other computer.
@@ -124,6 +124,8 @@ The folder is the whole app, and everything it writes stays inside it: your temp
 - Every download is checked against a checksum kept in the repository, and one that doesn't match stops the build.
 - The build needs internet. To prepare a folder for a computer without it, build it with `--os` naming that computer's system, then copy it over.
 - It writes only inside the folder: its working files go in `runtime/work`, and are removed when it ends.
+
+The app and its build are plain source, Python, HTML, CSS and JavaScript, which you can read and change: nothing in the folder is compiled from it. The only compiled parts are Python itself and two packages, Pillow and MarkupSafe, downloaded from their publishers and checked against the checksums in `runtime.txt` and the requirements files.
 
 ## Windows
 
@@ -152,8 +154,8 @@ See the [changelog](CHANGELOG.md) for what changed.
 
 ## Development
 
-See [development](docs/development.md) for the folder layout, how printing works, tests and CI, and third-party code. Before a release that changes printing, go through the [printer checklist](docs/printer-checklist.md).
+See [development](docs/development.md) for the folder layout, how printing works, tests and CI, and third-party code. Before a release, go through the [printer checklist](docs/printer-checklist.md): each of its sections says which changes it's for.
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE). Bundled fonts keep their own licences, listed in [development](docs/development.md#third-party-code).
+GPL-3.0-or-later. See [LICENSE](LICENSE). Bundled fonts keep their own licences, listed in [development](docs/development.md#third-party-code).

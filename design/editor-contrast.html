@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study · Text that's too light</title>
+<style>
+/* The editor's own tokens (app/static/style.css), copied so this page stands alone */
+:root {
+  --bg: #f4f3f1; --panel: #fbfbfa; --surface: #ffffff; --line: #e2e0dc; --line-strong: #cbc8c2;
+  --text: #1c1b1a; --muted: #6f6c66; --faint: #a19d96; --ink: #141414;
+  --red: #d42b20; --accent: #2f6fdf; --ok: #2f8f4e; --warn: #a8660b; --stage: #e7e5e1;
+  --font: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
+h2 { font-size: 15px; font-weight: 650; margin: 44px 0 4px; }
+h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 2px; }
+.lede { font-size: 14px; color: var(--muted); }
+.note { color: var(--muted); }
+.below { margin-top: 8px; }
+/* Code in the text colour even inside grey notes: the muted grey on this
+   background is 4.48 : 1 (see C, below) */
+code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 0 3px; border-radius: 3px; color: var(--text); }
+.rec { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+
+table.facts { border-collapse: collapse; margin: 8px 0 0; font-size: 12px; }
+table.facts th, table.facts td { text-align: left; padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.facts th { color: var(--muted); font-weight: 600; }
+table.facts td:first-child { white-space: nowrap; }
+table.facts td.r, table.facts th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.facts tr.group td { padding-top: 14px; font-weight: 600; border-bottom-color: var(--line-strong); }
+.fail { color: var(--red); font-weight: 600; }   /* label red on this page's grey: 4.55 : 1 */
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(0,0,0,.08); }
+ol.decide { padding-left: 20px; } ol.decide li { margin: 0 0 8px; max-width: 75ch; }
+.tablewrap { overflow-x: auto; }
+
+/* ---- The ladder: where each grey falls against the 4.5 : 1 floor ---------- */
+.ladders { display: grid; gap: 4px; margin-top: 10px; padding: 18px 20px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.ladder { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 16px; height: 74px; }
+.ladder .on { color: var(--muted); font-size: 12px; }
+.ladder .on b { display: block; color: var(--text); font-weight: 600; }
+.track { position: relative; height: 26px; border-radius: 4px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--line); }
+.track .zone { position: absolute; top: 8px; height: 10px; border-radius: 2px; background: #cfe8d6; }
+.mk { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); }
+.mk span { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--text); }
+.mk span.end { left: auto; right: -6px; transform: none; }   /* off the scale: label kept inside the box */
+.floor { position: absolute; top: 4px; bottom: -6px; width: 0; border-left: 1.5px dashed var(--red); }   /* starts below the labels above the track */
+.floor span { position: absolute; top: 24px; left: 4px; white-space: nowrap; font-size: 11px; color: var(--red); font-weight: 600; }
+.scale { display: grid; grid-template-columns: 150px 1fr; gap: 16px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.scale div { position: relative; height: 16px; }
+.scale i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.scale i:last-child { left: auto !important; right: 0; transform: none; }
+
+/* ---- Before and after: one sample per cell ------------------------------ */
+.compare { display: grid; grid-template-columns: 130px repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.compare > div { padding: 10px 12px; border-top: 1px solid var(--line); }
+.compare > div:nth-child(-n+4) { border-top: 0; }
+.compare .hd { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--panel); }
+.compare .tok { font-weight: 600; background: var(--panel); border-right: 1px solid var(--line); }
+.compare .tok small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.compare .na { color: var(--muted); }
+.chipsw { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.chipsw.w { background: var(--surface); }
+.chipsw .blob { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.meta { margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meta code { color: var(--text); }
+
+/* ---- Mocks: one row per variant, the variant's name and ratios on the left */
+.states { display: grid; grid-template-columns: 170px 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.states > div { border-top: 1px solid var(--line); }
+.states > div:nth-child(-n+2) { border-top: 0; }
+.states .what { padding: 12px 14px; color: var(--muted); font-size: 12px; background: var(--panel); border-right: 1px solid var(--line); }
+.states .what b { display: block; color: var(--text); font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+.states .what .rec { margin: 2px 0 4px; }
+.scene { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; background: var(--stage); align-items: flex-start; }
+
+/* The variants. --ft is the colour of the text that's faint today. */
+.v-now { --ft: #a19d96; --count-hover: var(--muted); --dot: #a19d96; --okt: #2f8f4e; --okdot: #2f8f4e; --wt: #a8660b; --acc: #2f6fdf; --acc-rgb: 47,111,223; }
+.v-f1  { --ft: #6f6c66; --count-hover: var(--text); }
+.v-f2  { --muted: #595651; --ft: #6f6c66; --count-hover: var(--muted); }
+.v-m1  { --dot: #8c8881; --okdot: #2f8f4e; }
+.v-o1  { --okt: var(--text); --okdot: #2f8f4e; }
+.v-o2  { --okt: #237640; --okdot: #237640; }
+.v-w1  { --wt: #965b0a; }
+.v-w2  { --wt: #8f5709; }
+.v-a1  { --acc: #2f6fdf; --acc-rgb: 47,111,223; }
+.v-a2  { --acc: #2963cc; --acc-rgb: 41,99,204; }
+
+/* ---- The editor, copied from style.css and scoped to .ed -------------------- */
+.ed { font: 13px/1.4 var(--font); color: var(--text); }
+.ed .pnl { width: 260px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.ed .pnl.wide { width: 300px; }
+.ed .pnl section { padding: 12px 14px; }
+.ed .pnl section + section { border-top: 1px solid var(--line); }
+.ed .ph { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ed button { font: inherit; color: inherit; }
+.ed .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
+.ed .in { height: 30px; padding: 0 8px; display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-size: 13px; }
+.ed .btn { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; color: var(--text); white-space: nowrap; }
+.ed .inline { display: flex; gap: 6px; } .ed .inline .in { flex: 1; }
+
+/* Quick layouts: categories with their counts */
+.ed .cat { display: flex; align-items: center; gap: 6px; padding: 7px 0; font-size: 12px; }
+.ed .cat + .cat { border-top: 1px solid var(--line); }
+.ed .cat::before { content: ""; width: 5px; height: 5px; margin: 0 3px 0 1px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.ed .cat .count { margin-left: auto; color: var(--ft); font-variant-numeric: tabular-nums; }
+.ed .cat.hover .count { color: var(--count-hover); }
+.ed .cat.hover .tag { font-size: 11px; color: var(--muted); }
+
+/* Templates */
+.ed .tpl { list-style: none; margin: 10px 0 0; padding: 0; }
+.ed .tpl li { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.ed .tpl .name { flex: 1; height: 30px; display: flex; align-items: center; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; }
+.ed .tpl li.own + li.sample { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
+.ed .tpl li.sample .name { color: var(--muted); }
+.ed .tpl li.sample .prefix { color: var(--ft); }
+.ed .tpl li.sample.hover .name { background: var(--surface); border-color: var(--line); }
+.ed .tpl .x { width: 26px; height: 26px; display: grid; place-items: center; color: var(--muted); }
+.ed .empty { color: var(--ft); padding: 4px 0; }
+.ed .st { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.ed .st.ok { color: var(--okt); }
+
+/* Data: fields and rows */
+.ed .data { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px 12px; display: flex; gap: 16px; align-items: flex-start; }
+.ed .fields { border-collapse: collapse; }
+.ed .fields td { padding: 3px 8px 3px 0; vertical-align: middle; }
+.ed .fields td:first-child { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ed .fields .in { width: 120px; height: 26px; }
+.ed .fields .none td { font-family: var(--font); font-size: 13px; color: var(--ft); }
+.ed .rows-wrap { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.ed .rows { border-collapse: collapse; font-size: 12px; }
+.ed .rows th, .ed .rows td { padding: 4px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.ed .rows tr:last-child td { border-bottom: 0; }
+.ed .rows th { background: var(--panel); font-weight: 600; color: var(--muted); }
+.ed .rows tr.cur td { background: #eef3fd; }
+.ed .rows tr.hover td { background: #f6f5f3; }
+.ed .rows td.n { color: var(--ft); font-family: var(--mono); }
+.ed .rows input { margin: 0; accent-color: var(--ink); }
+
+/* Elements */
+.ed .els { list-style: none; margin: 0; padding: 0; }
+.ed .els li { display: flex; align-items: center; height: 32px; padding: 0 4px 0 8px; gap: 8px; border-radius: 6px; }
+.ed .els li.hover { background: #f1f0ed; }
+.ed .els li.sel { background: #e9effb; }
+.ed .els .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--ink); flex: none; }
+.ed .els .swatch.red { background: var(--red); }
+.ed .els .kind { font-size: 11px; color: var(--ft); width: 60px; flex: none; text-transform: uppercase; letter-spacing: .04em; }
+.ed .els .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed .els .acts { display: flex; gap: 0; color: var(--muted); font-size: 12px; }
+.ed .els .acts span { width: 22px; text-align: center; }
+.ed .sub { margin: -6px 0 10px; font-size: 11px; color: var(--ft); }
+.ed .img-pick { display: flex; align-items: center; gap: 10px; }
+.ed .img-pick .none, .ed .img-pick .img { width: 64px; height: 64px; flex: none; border: 1px solid var(--line); border-radius: 6px; }
+.ed .img-pick .none { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ft); font-size: 11px; background: var(--surface); }
+.ed .img-pick .img { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 10px 10px; display: grid; place-items: center; }
+.ed .img-pick .img i { width: 28px; height: 28px; border-radius: 50%; border: 5px solid #555; }
+.ed .img-pick > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.ed .img-meta { font-size: 11px; color: var(--ft); }
+
+/* Printer chip */
+.ed .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.ed .chip .detail { color: var(--muted); margin-left: -4px; }
+.ed .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex: none; }
+.ed .dot.ok { background: var(--okdot); }
+.ed .dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--dot); }
+.ed .bar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+
+/* Settings dialog and print bar, for the success messages */
+.ed .dlg { width: 300px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+.ed .dlg .row { display: flex; gap: 8px; margin-top: 10px; }
+.ed .printbar { display: flex; align-items: center; gap: 14px; height: 50px; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.ed .primary { height: 34px; padding: 0 22px; display: inline-flex; align-items: center; background: var(--ink); color: #fff; border-radius: 6px; font-weight: 600; }
+
+/* Under the label: size and warnings */
+.ed .foot { display: flex; gap: 16px; padding: 0 14px; min-height: 30px; width: 100%; max-width: 640px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; line-height: 30px; }
+.ed .readout { font-family: var(--mono); color: var(--muted); }
+.ed .warnings { list-style: none; margin: 0; padding: 0; color: var(--wt); }
+
+/* The label on the stage, with an element being edited and a blank one */
+.ed .label { position: relative; width: 320px; height: 150px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.08); }
+.ed .box { position: absolute; }
+.ed .box.editing { outline: 2px solid var(--acc); background: rgba(var(--acc-rgb), .08); }
+.ed .box.editing::before { content: "Editing"; position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: 0 5px; font: 600 10px/16px var(--font); color: #fff; background: var(--acc); border-radius: 3px 3px 0 0; }
+.ed .box.printed { display: flex; align-items: center; font: 700 22px/1 var(--font); color: #2a2a2a; padding-left: 4px; }
+.ed .box.blank { outline: 1px dashed rgba(var(--acc-rgb), .55); background: repeating-linear-gradient(-45deg, rgba(var(--acc-rgb), .13) 0 1px, transparent 1px 6px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ed .box.blank .cap { font: 500 10px/1 var(--font); color: var(--acc); white-space: nowrap; }
+.ed.v-a1 .box.blank .cap { background: #fff; padding: 3px 5px; border-radius: 3px; }
+
+/* The Data panel's heading row, with the hint before any data is loaded */
+.ed .data-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: 100%; max-width: 760px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.ed .data-head .ph { margin: 0; }
+.ed .hint { color: var(--muted); font-size: 12px; }
+.ed code { color: inherit; }   /* as the editor today: the hint's grey */
+.ed.v-c1 code { color: var(--text); }
+
+@media (max-width: 760px) {
+  main { padding: 28px 16px 60px; }
+  .states { grid-template-columns: 1fr; }
+  .states .what { border-right: 0; }
+  .states > div:nth-child(2) { border-top: 1px solid var(--line); }
+  .compare { grid-template-columns: 1fr; }
+  .compare .hd { display: none; }
+  .ladder, .scale { grid-template-columns: 1fr; height: auto; }
+  .scale > span { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Text that's too light</h1>
+<p class="lede">Study for the editor's contrast. A document review on 2026-12-04 found text in the editor under the 4.5 : 1 you set as the floor. This page lists every place it happens, proposes colours that reach the floor, and shows the parts of the editor that would change. Nothing here is built.</p>
+<p>Ratios are WCAG 2's contrast ratio, worked out from the hex values on each background the text actually sits on. Text has to reach 4.5 : 1; dots, rings and edges that aren't text have to reach 3 : 1. The mocks use the editor's own styles, copied.</p>
+
+<!-- ======================================================================= -->
+<h2>What falls short</h2>
+<p>Every use of the four colours as text, found by reading <code>style.css</code> and the code that fills it in (<code>app.mjs</code>). "Panel" is <code>#fbfbfa</code>, behind both side panels, the data panel and the strip under the label. Nothing in the editor sits directly on the page grey <code>#f4f3f1</code>: the panels cover it.</p>
+<div class="tablewrap">
+<table class="facts">
+  <tr><th>Where</th><th>Says, for example</th><th>Size</th><th>On</th><th class="r">Now</th></tr>
+  <tr class="group"><td colspan="5"><span class="sw" style="background:#a19d96"></span><code>#a19d96</code> faint</td></tr>
+  <tr><td>Quick layouts, each category's count</td><td>4/4</td><td>12 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Templates, a sample's prefix</td><td>Sample: Bin label</td><td>13 px</td><td>panel; white on hover</td><td class="r fail">2.61 · 2.70</td></tr>
+  <tr><td>Templates, when there are none</td><td>None saved yet</td><td>13 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Data, a layout with no fields</td><td>No fields in this layout</td><td>13 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Data, row numbers</td><td>1, 2, 3</td><td>12 px mono</td><td>white; blue <code>#eef3fd</code> on the current row; grey <code>#f6f5f3</code> on hover</td><td class="r fail">2.70 · 2.43 · 2.48</td></tr>
+  <tr><td>Elements, each one's kind</td><td>TEXT, QR</td><td>11 px capitals</td><td>panel; grey <code>#f1f0ed</code> on hover; blue <code>#e9effb</code> when selected</td><td class="r fail">2.61 · 2.37 · 2.34</td></tr>
+  <tr><td>Elements, when there are none</td><td>No elements — add one or pick a quick layout</td><td>13 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Properties, a hint under a field</td><td>Size 0 = shrink to fit the box, up to Max size</td><td>11 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Image, the chosen file</td><td>bolt.png · 4 KB</td><td>11 px</td><td>panel</td><td class="r fail">2.61</td></tr>
+  <tr><td>Image, nothing chosen yet</td><td>None chosen</td><td>11 px</td><td>white</td><td class="r fail">2.70</td></tr>
+  <tr class="group"><td colspan="5"><span class="sw" style="background:#2f8f4e"></span><code>#2f8f4e</code> ok</td></tr>
+  <tr><td>Templates, after saving</td><td>Saved “Shelf labels”</td><td>12 px</td><td>panel</td><td class="r fail">3.93</td></tr>
+  <tr><td>Printer settings, a test that worked</td><td>Printer reachable</td><td>12 px</td><td>white</td><td class="r fail">4.07</td></tr>
+  <tr class="group"><td colspan="5"><span class="sw" style="background:#a8660b"></span><code>#a8660b</code> warn</td></tr>
+  <tr><td>Under the label, warnings</td><td>⚠ Text “Drawer A1” overflows its box</td><td>12 px</td><td>panel</td><td class="r fail">4.44</td></tr>
+  <tr class="group"><td colspan="5"><span class="sw" style="background:#2f6fdf"></span><code>#2f6fdf</code> accent</td></tr>
+  <tr><td>On the label, a blank element's caption</td><td>QR · no data</td><td>10 px</td><td>white, crossed by its blue hatching <code>#e4ecfb</code></td><td class="r">4.71 · <span class="fail">3.97</span></td></tr>
+  <tr><td>On the label, the tab over the element being typed in</td><td>Editing (white on the blue)</td><td>10 px semibold</td><td>the blue</td><td class="r">4.71</td></tr>
+  <tr class="group"><td colspan="5"><span class="sw" style="background:#6f6c66"></span><code>#6f6c66</code> muted, on the code grey <code>#efede9</code></td></tr>
+  <tr><td>Data, the hint before any data is loaded</td><td><code>{{name}}</code>, <code>{{date}}</code></td><td>12 px mono</td><td>the code grey</td><td class="r fail">4.48</td></tr>
+</table>
+</div>
+<p class="note below">The blue appears as text only on the label, which is always white. On the page grey and the panel (4.25 and 4.55) it is only ever an outline, a handle or a focus ring, where 3 : 1 is the floor. The last row wasn't in the review: it turned up while checking this page, whose own notes had the same problem.</p>
+
+<h3>Not text, so 3 : 1</h3>
+<table class="facts">
+  <tr><th>Mark</th><th>Colour</th><th>On</th><th class="r">Now</th></tr>
+  <tr><td>Printer chip, the grey dot (no printer set)</td><td><code>#a19d96</code> faint</td><td>the chip, white</td><td class="r fail">2.70</td></tr>
+  <tr><td>Printer chip, the hollow ring (asking the printer)</td><td><code>#a19d96</code> faint</td><td>the chip, white</td><td class="r fail">2.70</td></tr>
+  <tr><td>Printer chip, the ready dot</td><td><code>#2f8f4e</code> ok</td><td>the chip, white</td><td class="r">4.07</td></tr>
+  <tr><td>Selection, handles, focus rings</td><td><code>#2f6fdf</code> accent</td><td>page grey, panel, white</td><td class="r">4.25 · 4.55 · 4.71</td></tr>
+</table>
+<p class="note below">The chip's words always say the state, so the grey dot isn't the only sign of it. The ring, at 1.5 px, is still hard to see at 2.7.</p>
+
+<!-- ======================================================================= -->
+<h2>Why a third grey doesn't fit</h2>
+<p>The editor writes text in three greys: the text colour, a muted grey for labels and hints, and a faint grey for what matters least. The muted grey already sits just above the floor. On the panel it's 5.05; on a selected Elements row, where the kinds are, it's 4.54. A faint grey that reaches 4.5 there has to be as dark as the muted one, so the two can't be told apart.</p>
+<div class="ladders" role="img" aria-label="Contrast of the three greys against the 4.5 to 1 floor. On the panel: faint 2.61, muted 5.05, text 16.6. On a selected Elements row: faint 2.34, muted 4.54, text 14.9.">
+  <!-- Positions: (ratio − 1) ÷ 7 across the track, so 1 : 1 at the left and 8 : 1 at the right -->
+  <div class="ladder"><span class="on"><b>On the panel</b><code>#fbfbfa</code></span>
+    <div class="track">
+      <span class="zone" style="left:50%;width:7.9%"></span>
+      <span class="mk" style="left:23%;background:#a19d96"><span>faint 2.61</span></span>
+      <span class="floor" style="left:50%"><span>4.5 floor</span></span>
+      <span class="mk" style="left:57.9%;background:#6f6c66"><span>muted 5.05</span></span>
+      <span class="mk" style="left:100%;background:#1c1b1a"><span class="end">text 16.6 →</span></span>
+    </div></div>
+  <div class="ladder"><span class="on"><b>On a selected row</b><code>#e9effb</code></span>
+    <div class="track">
+      <span class="zone" style="left:50%;width:0.6%"></span>
+      <span class="mk" style="left:19.1%;background:#a19d96"><span>faint 2.34</span></span>
+      <span class="floor" style="left:50%"><span>4.5 floor</span></span>
+      <span class="mk" style="left:50.6%;background:#6f6c66"><span>muted 4.54</span></span>
+      <span class="mk" style="left:100%;background:#1c1b1a"><span class="end">text 14.9 →</span></span>
+    </div></div>
+  <div class="scale"><span></span><div><i style="left:0">1</i><i style="left:14.3%">2</i><i style="left:28.6%">3</i><i style="left:42.9%">4</i><i style="left:57.1%">5</i><i style="left:71.4%">6</i><i style="left:85.7%">7</i><i style="left:100%">8 : 1</i></div></div>
+</div>
+<p class="note below">The green band is the room a faint grey would have: between the floor and the muted grey. Two ways out: drop the third grey (F1), or darken the muted grey to make room (F2).</p>
+
+<!-- ======================================================================= -->
+<h2>The proposals at a glance</h2>
+<p>Each sample is on the background it's hardest to read on. The recommended column is the set I'd build.</p>
+<div class="compare">
+  <div class="hd">Colour</div><div class="hd">Now</div><div class="hd">Recommended</div><div class="hd">Alternative</div>
+
+  <div class="tok">Faint text<small>counts, row numbers, kinds, hints, empty lists</small></div>
+  <div><div class="chipsw" style="background:#e9effb"><span style="color:#a19d96;font-size:11px;letter-spacing:.04em">QR</span><span style="color:#a19d96">Sample: Bin label</span></div>
+    <div class="meta"><code>#a19d96</code> · 2.34 on a selected row, 2.61 on the panel</div></div>
+  <div><div class="chipsw" style="background:#e9effb"><span style="color:#6f6c66;font-size:11px;letter-spacing:.04em">QR</span><span style="color:#6f6c66">Sample: Bin label</span></div>
+    <div class="meta"><strong>F1</strong> · the muted grey <code>#6f6c66</code> · 4.54 · 5.05</div></div>
+  <div><div class="chipsw" style="background:#e9effb"><span style="color:#6f6c66;font-size:11px;letter-spacing:.04em">QR</span><span style="color:#595651">Muted</span><span style="color:#6f6c66">Sample: Bin label</span></div>
+    <div class="meta"><strong>F2</strong> · faint text <code>#6f6c66</code> 4.54 · 5.05, and muted darkened to <code>#595651</code> 6.33 · 7.06</div></div>
+
+  <div class="tok">Grey dot<small>printer chip, not text</small></div>
+  <div><div class="chipsw w"><span class="blob" style="background:#a19d96;border-radius:50%;width:10px;height:10px"></span>No printer set</div>
+    <div class="meta"><code>#a19d96</code> · 2.70 on the chip</div></div>
+  <div><div class="chipsw w"><span class="blob" style="background:#8c8881;border-radius:50%;width:10px;height:10px"></span>No printer set</div>
+    <div class="meta"><strong>M1</strong> · <code>#8c8881</code> · 3.53</div></div>
+  <div><div class="chipsw w"><span class="blob" style="background:#a19d96;border-radius:50%;width:10px;height:10px"></span>No printer set</div>
+    <div class="meta">Keep <code>#a19d96</code>: the words carry the state</div></div>
+
+  <div class="tok">Success<small>after saving, a test that worked</small></div>
+  <div><div class="chipsw"><span style="color:#2f8f4e;font-size:12px">Saved “Shelf labels”</span></div>
+    <div class="meta"><code>#2f8f4e</code> · 3.93 on the panel, 4.07 on white</div></div>
+  <div><div class="chipsw"><span style="color:#1c1b1a;font-size:12px">✓ Saved “Shelf labels”</span></div>
+    <div class="meta"><strong>O1</strong> · the text colour with a ✓ · 16.6 · 17.2</div></div>
+  <div><div class="chipsw"><span style="color:#237640;font-size:12px">Saved “Shelf labels”</span></div>
+    <div class="meta"><strong>O2</strong> · <code>#237640</code> · 5.43 · 5.62</div></div>
+
+  <div class="tok">Warnings<small>under the label</small></div>
+  <div><div class="chipsw"><span style="color:#a8660b;font-size:12px">⚠ Text “Drawer A1” overflows its box</span></div>
+    <div class="meta"><code>#a8660b</code> · 4.44 on the panel</div></div>
+  <div><div class="chipsw"><span style="color:#965b0a;font-size:12px">⚠ Text “Drawer A1” overflows its box</span></div>
+    <div class="meta"><strong>W1</strong> · <code>#965b0a</code> · 5.34</div></div>
+  <div><div class="chipsw"><span style="color:#8f5709;font-size:12px">⚠ Text “Drawer A1” overflows its box</span></div>
+    <div class="meta"><strong>W2</strong> · <code>#8f5709</code> · 5.74</div></div>
+
+  <div class="tok">Blank caption<small>on the label</small></div>
+  <div><div class="chipsw w" style="background:repeating-linear-gradient(-45deg, rgba(47,111,223,.13) 0 1px, #fff 1px 6px)"><span style="color:#2f6fdf;font-size:11px;font-weight:500">QR · no data</span></div>
+    <div class="meta"><code>#2f6fdf</code> · 4.71 on white, 3.97 on a stripe</div></div>
+  <div><div class="chipsw w" style="background:repeating-linear-gradient(-45deg, rgba(47,111,223,.13) 0 1px, #fff 1px 6px)"><span style="color:#2f6fdf;font-size:11px;font-weight:500;background:#fff;padding:3px 5px;border-radius:3px">QR · no data</span></div>
+    <div class="meta"><strong>A1</strong> · the same blue on a white backing · 4.71</div></div>
+  <div><div class="chipsw w" style="background:repeating-linear-gradient(-45deg, rgba(41,99,204,.13) 0 1px, #fff 1px 6px)"><span style="color:#2963cc;font-size:11px;font-weight:500">QR · no data</span></div>
+    <div class="meta"><strong>A2</strong> · <code>#2963cc</code> everywhere the blue is · 5.60 on white, 4.67 on a stripe</div></div>
+
+  <div class="tok">Field names<small>in the Data hint</small></div>
+  <div><div class="chipsw"><span style="color:#6f6c66;font-size:12px">Type <span style="font:12px var(--mono);background:#efede9;padding:0 3px;border-radius:3px">{{name}}</span></span></div>
+    <div class="meta">muted <code>#6f6c66</code> on <code>#efede9</code> · 4.48</div></div>
+  <div><div class="chipsw"><span style="color:#6f6c66;font-size:12px">Type <span style="font:12px var(--mono);background:#efede9;padding:0 3px;border-radius:3px;color:#1c1b1a">{{name}}</span></span></div>
+    <div class="meta"><strong>C1</strong> · code in the text colour · 14.7</div></div>
+  <div class="na"><div class="meta" style="margin:0">With F2 the darker muted grey reaches 6.25 here on its own, but C1 still reads better.</div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>F · Faint text</h2>
+
+<h3>F1 · The muted grey <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p>Text that's faint today takes the muted grey <code>#6f6c66</code>. The editor writes text in two greys instead of three. What these bits already have keeps them quieter than labels: they're smaller (11–12 px), set in capitals or monospace, or out at the edge (counts at the far right, row numbers at the far left). <code>--faint</code> stays, for the printer dot only. The count that darkens when its category is hovered goes from muted to the text colour, so the hover still shows.</p>
+<p class="note"><strong>For:</strong> no new colour; nothing else in the editor changes. <strong>Against:</strong> "Sample:" and the sample's name become the same grey, so "Sample" is said only in words; counts and kinds are a little more present than now.</p>
+
+<h3>F2 · Three greys, one step darker</h3>
+<p>The muted grey darkens to <code>#595651</code>, and faint text takes today's muted grey <code>#6f6c66</code> as a new colour, <code>--faint-text</code>. Three steps again.</p>
+<p class="note"><strong>For:</strong> keeps the three-step order. <strong>Against:</strong> the muted grey is used in 17 rules (field labels, section headings, hints, readouts, table headings, the version, unselected segments), so the whole editor gets heavier and labels sit closer to the values they name. The step between muted and faint text is smaller than today's: CIE lightness 36.7 against 45.7, where it's now 45.7 against 64.9.</p>
+
+<h3>The panels in each</h3>
+<p class="note">Hover and selection are drawn as they look, so every background the text sits on appears: "Retail" and the sample are hovered, the first element is selected and the second hovered, row 2 is the current record and row 3 is hovered.</p>
+<div class="states">
+  <div class="what"><b>Now</b>2.34–2.70 : 1</div>
+  <div class="scene ed v-now">
+    <div class="pnl"><section><h4 class="ph">Quick layouts</h4>
+        <div class="cat">Basic<span class="count">4/4</span></div>
+        <div class="cat">Storage and inventory<span class="count">4/4</span></div>
+        <div class="cat hover">Retail<span class="count">2/3</span></div></section>
+      <section><h4 class="ph">Templates</h4>
+        <div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div>
+        <ul class="tpl"><li class="own"><span class="name">Shelf labels</span><span class="x">×</span></li><li class="sample hover"><span class="name"><span class="prefix">Sample:&nbsp;</span>Bin label</span></li></ul></section>
+      <section><p class="empty" style="margin:0">None saved yet</p></section></div>
+    <div class="pnl wide"><section><h4 class="ph">Elements</h4>
+        <ol class="els"><li class="sel"><span class="swatch"></span><span class="kind">Text</span><span class="txt">{item}</span><span class="acts"><span>↑</span><span>↓</span><span>⧉</span><span>×</span></span></li>
+          <li class="hover"><span class="swatch"></span><span class="kind">QR</span><span class="txt">{code}</span></li>
+          <li><span class="swatch red"></span><span class="kind">Barcode</span><span class="txt">{code}</span></li>
+          <li><span class="swatch"></span><span class="kind">Box</span><span class="txt">58 × 1 mm</span></li></ol></section>
+      <section><label class="field">Size (pt)<span class="in">0</span></label><p class="sub">Size 0 = shrink to fit the box, up to Max size</p>
+        <div class="img-pick"><span class="img"><i></i></span><div><span class="btn">Replace…</span><span class="img-meta">bolt.png · 4 KB</span></div></div>
+        <div class="img-pick" style="margin-top:10px"><span class="none">None chosen</span><div><span class="btn">Choose…</span></div></div></section>
+      <section><p class="empty" style="margin:0">No elements — add one or pick a quick layout</p></section></div>
+    <div class="data"><table class="fields"><tr class="none"><td>No fields in this layout</td></tr></table>
+      <div class="rows-wrap"><table class="rows"><tr><th></th><th>#</th><th>item</th><th>location</th></tr>
+        <tr><td><input type="checkbox" checked aria-label="Row 1"></td><td class="n">1</td><td>M3 x 10 bolts</td><td>Drawer A1</td></tr>
+        <tr class="cur"><td><input type="checkbox" checked aria-label="Row 2"></td><td class="n">2</td><td>M4 hex nuts</td><td>Drawer A2</td></tr>
+        <tr class="hover"><td><input type="checkbox" checked aria-label="Row 3"></td><td class="n">3</td><td>M5 washers</td><td>Drawer A3</td></tr></table></div></div>
+  </div>
+
+  <div class="what"><b>F1 · the muted grey</b><span class="rec">recommended</span><br>4.54–5.23 : 1</div>
+  <div class="scene ed v-now v-f1">
+    <div class="pnl"><section><h4 class="ph">Quick layouts</h4>
+        <div class="cat">Basic<span class="count">4/4</span></div>
+        <div class="cat">Storage and inventory<span class="count">4/4</span></div>
+        <div class="cat hover">Retail<span class="count">2/3</span></div></section>
+      <section><h4 class="ph">Templates</h4>
+        <div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div>
+        <ul class="tpl"><li class="own"><span class="name">Shelf labels</span><span class="x">×</span></li><li class="sample hover"><span class="name"><span class="prefix">Sample:&nbsp;</span>Bin label</span></li></ul></section>
+      <section><p class="empty" style="margin:0">None saved yet</p></section></div>
+    <div class="pnl wide"><section><h4 class="ph">Elements</h4>
+        <ol class="els"><li class="sel"><span class="swatch"></span><span class="kind">Text</span><span class="txt">{item}</span><span class="acts"><span>↑</span><span>↓</span><span>⧉</span><span>×</span></span></li>
+          <li class="hover"><span class="swatch"></span><span class="kind">QR</span><span class="txt">{code}</span></li>
+          <li><span class="swatch red"></span><span class="kind">Barcode</span><span class="txt">{code}</span></li>
+          <li><span class="swatch"></span><span class="kind">Box</span><span class="txt">58 × 1 mm</span></li></ol></section>
+      <section><label class="field">Size (pt)<span class="in">0</span></label><p class="sub">Size 0 = shrink to fit the box, up to Max size</p>
+        <div class="img-pick"><span class="img"><i></i></span><div><span class="btn">Replace…</span><span class="img-meta">bolt.png · 4 KB</span></div></div>
+        <div class="img-pick" style="margin-top:10px"><span class="none">None chosen</span><div><span class="btn">Choose…</span></div></div></section>
+      <section><p class="empty" style="margin:0">No elements — add one or pick a quick layout</p></section></div>
+    <div class="data"><table class="fields"><tr class="none"><td>No fields in this layout</td></tr></table>
+      <div class="rows-wrap"><table class="rows"><tr><th></th><th>#</th><th>item</th><th>location</th></tr>
+        <tr><td><input type="checkbox" checked aria-label="Row 1"></td><td class="n">1</td><td>M3 x 10 bolts</td><td>Drawer A1</td></tr>
+        <tr class="cur"><td><input type="checkbox" checked aria-label="Row 2"></td><td class="n">2</td><td>M4 hex nuts</td><td>Drawer A2</td></tr>
+        <tr class="hover"><td><input type="checkbox" checked aria-label="Row 3"></td><td class="n">3</td><td>M5 washers</td><td>Drawer A3</td></tr></table></div></div>
+  </div>
+
+  <div class="what"><b>F2 · three greys, darker</b>faint text 4.54–5.23 : 1<br>muted 6.33–7.31 : 1</div>
+  <div class="scene ed v-now v-f2">
+    <div class="pnl"><section><h4 class="ph">Quick layouts</h4>
+        <div class="cat">Basic<span class="count">4/4</span></div>
+        <div class="cat">Storage and inventory<span class="count">4/4</span></div>
+        <div class="cat hover">Retail<span class="count">2/3</span></div></section>
+      <section><h4 class="ph">Templates</h4>
+        <div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div>
+        <ul class="tpl"><li class="own"><span class="name">Shelf labels</span><span class="x">×</span></li><li class="sample hover"><span class="name"><span class="prefix">Sample:&nbsp;</span>Bin label</span></li></ul></section>
+      <section><p class="empty" style="margin:0">None saved yet</p></section></div>
+    <div class="pnl wide"><section><h4 class="ph">Elements</h4>
+        <ol class="els"><li class="sel"><span class="swatch"></span><span class="kind">Text</span><span class="txt">{item}</span><span class="acts"><span>↑</span><span>↓</span><span>⧉</span><span>×</span></span></li>
+          <li class="hover"><span class="swatch"></span><span class="kind">QR</span><span class="txt">{code}</span></li>
+          <li><span class="swatch red"></span><span class="kind">Barcode</span><span class="txt">{code}</span></li>
+          <li><span class="swatch"></span><span class="kind">Box</span><span class="txt">58 × 1 mm</span></li></ol></section>
+      <section><label class="field">Size (pt)<span class="in">0</span></label><p class="sub">Size 0 = shrink to fit the box, up to Max size</p>
+        <div class="img-pick"><span class="img"><i></i></span><div><span class="btn">Replace…</span><span class="img-meta">bolt.png · 4 KB</span></div></div>
+        <div class="img-pick" style="margin-top:10px"><span class="none">None chosen</span><div><span class="btn">Choose…</span></div></div></section>
+      <section><p class="empty" style="margin:0">No elements — add one or pick a quick layout</p></section></div>
+    <div class="data"><table class="fields"><tr class="none"><td>No fields in this layout</td></tr></table>
+      <div class="rows-wrap"><table class="rows"><tr><th></th><th>#</th><th>item</th><th>location</th></tr>
+        <tr><td><input type="checkbox" checked aria-label="Row 1"></td><td class="n">1</td><td>M3 x 10 bolts</td><td>Drawer A1</td></tr>
+        <tr class="cur"><td><input type="checkbox" checked aria-label="Row 2"></td><td class="n">2</td><td>M4 hex nuts</td><td>Drawer A2</td></tr>
+        <tr class="hover"><td><input type="checkbox" checked aria-label="Row 3"></td><td class="n">3</td><td>M5 washers</td><td>Drawer A3</td></tr></table></div></div>
+  </div>
+</div>
+<p class="note below">The empty lists ("None saved yet", "No elements…", "No fields…") replace their lists in the editor; they're shown here beside them so all the faint text is in one view. "None saved yet" only appears if the samples are missing too.</p>
+
+<!-- ======================================================================= -->
+<h2>M · The grey dot</h2>
+<p>With F1 or F2, <code>--faint</code> is left with one job: the printer chip's grey dot, and its hollow ring while the editor asks the printer. Both sit on the chip's white.</p>
+
+<h3>M1 · A little darker, <code>#8c8881</code> <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p class="note"><strong>For:</strong> reaches 3 : 1 (3.53), which makes the 1.5 px ring easier to see; still lighter than any text grey, so it reads as "nothing to report". <strong>Against:</strong> none I can see beyond the change itself. The alternative is to keep <code>#a19d96</code>, since the chip's words already say the state.</p>
+<div class="states">
+  <div class="what"><b>Now</b>2.70 : 1</div>
+  <div class="scene ed v-now"><div class="bar"><span class="chip"><span class="dot"></span>No printer set</span><span class="chip"><span class="dot hollow"></span>Checking the printer…</span><span class="chip"><span class="dot ok"></span>Ready <span class="detail">· 62 mm black/red</span></span></div></div>
+  <div class="what"><b>M1</b><span class="rec">recommended</span><br>3.53 : 1</div>
+  <div class="scene ed v-now v-m1"><div class="bar"><span class="chip"><span class="dot"></span>No printer set</span><span class="chip"><span class="dot hollow"></span>Checking the printer…</span><span class="chip"><span class="dot ok"></span>Ready <span class="detail">· 62 mm black/red</span></span></div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>O · Success messages</h2>
+<p>Two places write in green: "Saved “…”" under the template name, and the printer settings' "Printer reachable" after a test. The print bar already doesn't: since 0.6 it says "✓ Printed 3 labels" in the text colour, because this green is too light for text (<a href="print-bar.html">print-bar.html</a>).</p>
+
+<h3>O1 · The text colour with a ✓, as the print bar <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p class="note"><strong>For:</strong> one way of saying "done" across the editor; no new colour; the green is left for the ready dot, where 4.07 is enough. <strong>Against:</strong> the ✓ has to be added to the words in <code>app.mjs</code> (two places), not only in the stylesheet.</p>
+<h3>O2 · A darker green, <code>#237640</code></h3>
+<p class="note"><strong>For:</strong> a stylesheet change only; success stays green. <strong>Against:</strong> the print bar says "done" one way and the rest of the editor another. The ready dot would darken with it, unless the dot keeps a colour of its own.</p>
+<div class="states">
+  <div class="what"><b>Now</b>3.93 on the panel<br>4.07 on white</div>
+  <div class="scene ed v-now">
+    <div class="pnl"><section><h4 class="ph">Templates</h4><div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div><p class="st ok">Saved “Shelf labels”</p></section></div>
+    <div class="dlg"><h4 class="ph">Printer</h4><p class="st ok" style="margin:0">Printer reachable</p><div class="row"><span class="btn">Test connection</span><span class="btn">Save</span></div></div>
+    <div class="printbar"><span class="st" style="margin:0;color:var(--text)">✓ Printed 3 labels</span><span class="primary">Print</span></div>
+  </div>
+  <div class="what"><b>O1 · text colour, ✓</b><span class="rec">recommended</span><br>16.6 on the panel<br>17.2 on white</div>
+  <div class="scene ed v-now v-o1">
+    <div class="pnl"><section><h4 class="ph">Templates</h4><div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div><p class="st ok">✓ Saved “Shelf labels”</p></section></div>
+    <div class="dlg"><h4 class="ph">Printer</h4><p class="st ok" style="margin:0">✓ Printer reachable</p><div class="row"><span class="btn">Test connection</span><span class="btn">Save</span></div></div>
+    <div class="printbar"><span class="st" style="margin:0;color:var(--text)">✓ Printed 3 labels</span><span class="primary">Print</span></div>
+  </div>
+  <div class="what"><b>O2 · darker green</b>5.43 on the panel<br>5.62 on white</div>
+  <div class="scene ed v-now v-o2">
+    <div class="pnl"><section><h4 class="ph">Templates</h4><div class="inline"><span class="in">Shelf labels</span><span class="btn">Save</span></div><p class="st ok">Saved “Shelf labels”</p></section></div>
+    <div class="dlg"><h4 class="ph">Printer</h4><p class="st ok" style="margin:0">Printer reachable</p><div class="row"><span class="btn">Test connection</span><span class="btn">Save</span></div></div>
+    <div class="printbar"><span class="st" style="margin:0;color:var(--text)">✓ Printed 3 labels</span><span class="primary">Print</span></div>
+  </div>
+</div>
+<p class="note below">The print bar is shown for comparison; it doesn't change in either.</p>
+
+<!-- ======================================================================= -->
+<h2>W · Warnings</h2>
+<p>One use: the list under the label. Same amber, darker. Both keep the ⚠ in the words, so colour isn't the only sign.</p>
+<h3>W1 · <code>#965b0a</code> <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p class="note">5.34 on the panel. Still reads as amber beside the muted grey, with some margin.</p>
+<h3>W2 · <code>#8f5709</code></h3>
+<p class="note">5.74. More margin, but it starts to read as brown.</p>
+<div class="states">
+  <div class="what"><b>Now</b>4.44 : 1</div>
+  <div class="scene ed v-now"><div class="foot"><span class="readout">Cut 62 × 29 mm · printable 58 × 25 mm</span><ul class="warnings"><li>⚠ Text “Drawer A1” overflows its box</li></ul></div></div>
+  <div class="what"><b>W1</b><span class="rec">recommended</span><br>5.34 : 1</div>
+  <div class="scene ed v-now v-w1"><div class="foot"><span class="readout">Cut 62 × 29 mm · printable 58 × 25 mm</span><ul class="warnings"><li>⚠ Text “Drawer A1” overflows its box</li></ul></div></div>
+  <div class="what"><b>W2</b>5.74 : 1</div>
+  <div class="scene ed v-now v-w2"><div class="foot"><span class="readout">Cut 62 × 29 mm · printable 58 × 25 mm</span><ul class="warnings"><li>⚠ Text “Drawer A1” overflows its box</li></ul></div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>A · Captions on blank elements</h2>
+<p>A QR code, barcode or image with nothing to draw is hatched in the selection blue and captioned, so it can't pass for something printed. The caption is 10 px blue on the label's white, which passes (4.71), but the hatching's stripes cross under the letters, and where they do it's 3.97. The "Editing" tab, white on the blue, passes at 4.71 and doesn't change in A1.</p>
+<h3>A1 · The same blue, on a white backing <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p class="note">The caption gets a small white patch behind it. <strong>For:</strong> one rule changes; the blue stays as it is everywhere else. <strong>Against:</strong> the patch hides a little of the hatching in the middle of a small box. The caption stays blue, not grey or black, so it can't be taken for printed text.</p>
+<h3>A2 · A darker blue, <code>#2963cc</code>, everywhere</h3>
+<p class="note"><strong>For:</strong> the caption reaches 4.67 even on a stripe, and the "Editing" tab rises to 5.60. <strong>Against:</strong> every selection outline, handle, focus ring and the marquee change with it, and six translucent tints written as <code>rgba(47,111,223,…)</code> in <code>style.css</code> have to follow by hand.</p>
+<div class="states">
+  <div class="what"><b>Now</b>4.71 on white<br>3.97 on a stripe</div>
+  <div class="scene ed v-now"><div class="label">
+    <div class="box printed editing" style="left:14px;top:30px;width:180px;height:38px">M4 hex nuts</div>
+    <div class="box blank" style="left:220px;top:22px;width:84px;height:84px"><span class="cap">QR · no data</span></div>
+    <div class="box blank" style="left:14px;top:96px;width:180px;height:34px"><span class="cap">Barcode · invalid data</span></div></div></div>
+  <div class="what"><b>A1 · white backing</b><span class="rec">recommended</span><br>4.71 : 1</div>
+  <div class="scene ed v-now v-a1"><div class="label">
+    <div class="box printed editing" style="left:14px;top:30px;width:180px;height:38px">M4 hex nuts</div>
+    <div class="box blank" style="left:220px;top:22px;width:84px;height:84px"><span class="cap">QR · no data</span></div>
+    <div class="box blank" style="left:14px;top:96px;width:180px;height:34px"><span class="cap">Barcode · invalid data</span></div></div></div>
+  <div class="what"><b>A2 · darker blue</b>5.60 on white<br>4.67 on a stripe</div>
+  <div class="scene ed v-now v-a2"><div class="label">
+    <div class="box printed editing" style="left:14px;top:30px;width:180px;height:38px">M4 hex nuts</div>
+    <div class="box blank" style="left:220px;top:22px;width:84px;height:84px"><span class="cap">QR · no data</span></div>
+    <div class="box blank" style="left:14px;top:96px;width:180px;height:34px"><span class="cap">Barcode · invalid data</span></div></div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>C · Field names in the Data hint</h2>
+<p>Before any data is loaded, the Data panel explains fields, with the names set as code. Code takes the colour of the words around it, here the muted grey, and on code's own grey background that's 4.48.</p>
+<h3>C1 · Code in the text colour <span class="rec">recommended</span> <span class="rec">chosen</span></h3>
+<p class="note">One line in <code>style.css</code>: <code>code</code> gets <code>color: var(--text)</code>, 14.7 on its background. <strong>For:</strong> the names you're meant to type stand out from the explanation. <strong>Against:</strong> a little more contrast in a hint that's otherwise quiet.</p>
+<div class="states">
+  <div class="what"><b>Now</b>4.48 : 1</div>
+  <div class="scene ed v-now"><div class="data-head"><h4 class="ph">Data</h4><span class="btn">Load data…</span><span class="hint">Type <code>{{name}}</code> in any text, QR or barcode to create a field. Built-in: <code>{{date}}</code> <code>{{time}}</code> <code>{{datetime}}</code></span></div></div>
+  <div class="what"><b>C1</b><span class="rec">recommended</span><br>14.7 : 1</div>
+  <div class="scene ed v-now v-c1"><div class="data-head"><h4 class="ph">Data</h4><span class="btn">Load data…</span><span class="hint">Type <code>{{name}}</code> in any text, QR or barcode to create a field. Built-in: <code>{{date}}</code> <code>{{time}}</code> <code>{{datetime}}</code></span></div></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>Palette, for <code>docs/development.md</code></h2>
+<p>With every recommendation taken (F1, M1, O1, W1, A1, C1). Ratios are on the page grey, the panel and white; "lowest" is the darkest background each text colour is actually used on. If F2, O2, W2 or A2 is chosen instead, the rows for muted, ok, warn or accent change, and F2 adds a row for <code>--faint-text</code>.</p>
+<div class="tablewrap">
+<table class="facts">
+  <tr><th>Colour</th><th>Token</th><th>Role</th><th class="r">On bg</th><th class="r">On panel</th><th class="r">On white</th><th class="r">Lowest where used</th></tr>
+  <tr class="group"><td colspan="7">Backgrounds and lines</td></tr>
+  <tr><td><span class="sw" style="background:#f4f3f1"></span><code>#f4f3f1</code></td><td><code>--bg</code></td><td>Page, behind the panels</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#fbfbfa"></span><code>#fbfbfa</code></td><td><code>--panel</code></td><td>Top bar, side panels, data panel, strip under the label</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#ffffff"></span><code>#ffffff</code></td><td><code>--surface</code></td><td>Fields, buttons, chips, the data table, print bar, dialogs</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#e7e5e1"></span><code>#e7e5e1</code></td><td><code>--stage</code></td><td>Behind the label</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#e2e0dc"></span><code>#e2e0dc</code></td><td><code>--line</code></td><td>Dividers; edges of fields, buttons and chips</td><td class="r">—</td><td class="r">1.27</td><td class="r">1.32</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#cbc8c2"></span><code>#cbc8c2</code></td><td><code>--line-strong</code></td><td>Edges on hover; the printable area's outline</td><td class="r">—</td><td class="r">1.61</td><td class="r">1.67</td><td class="r">—</td></tr>
+  <tr class="group"><td colspan="7">Text</td></tr>
+  <tr><td><span class="sw" style="background:#1c1b1a"></span><code>#1c1b1a</code></td><td><code>--text</code></td><td>Text; success messages, with a ✓; code</td><td class="r">15.5</td><td class="r">16.6</td><td class="r">17.2</td><td class="r">14.7, behind code</td></tr>
+  <tr><td><span class="sw" style="background:#6f6c66"></span><code>#6f6c66</code></td><td><code>--muted</code></td><td>Labels, headings, hints, readouts; counts, row numbers, element kinds, empty lists</td><td class="r">4.72</td><td class="r">5.05</td><td class="r">5.23</td><td class="r">4.54, a selected element</td></tr>
+  <tr><td><span class="sw" style="background:#d42b20"></span><code>#d42b20</code></td><td><code>--red</code></td><td>Prints red; errors and printer trouble in words</td><td class="r">4.55</td><td class="r">4.87</td><td class="r">5.04</td><td class="r">4.87, the panel</td></tr>
+  <tr><td><span class="sw" style="background:#965b0a"></span><code>#965b0a</code></td><td><code>--warn</code></td><td>Warnings under the label, with a ⚠</td><td class="r">4.99</td><td class="r">5.34</td><td class="r">5.53</td><td class="r">5.34, the panel</td></tr>
+  <tr class="group"><td colspan="7">Marks (3 : 1 is the floor)</td></tr>
+  <tr><td><span class="sw" style="background:#141414"></span><code>#141414</code></td><td><code>--ink</code></td><td>Primary button and selected segment (white text on it, 18.4), print progress, checkboxes</td><td class="r">16.6</td><td class="r">17.8</td><td class="r">18.4</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#2f6fdf"></span><code>#2f6fdf</code></td><td><code>--accent</code></td><td>Selection and keyboard focus. Text only on the label: blank captions on a white backing, and white on it for "Editing" (4.71)</td><td class="r">4.25</td><td class="r">4.55</td><td class="r">4.71</td><td class="r">4.71, white</td></tr>
+  <tr><td><span class="sw" style="background:#2f8f4e"></span><code>#2f8f4e</code></td><td><code>--ok</code></td><td>The printer's ready dot. Not for text</td><td class="r">3.67</td><td class="r">3.93</td><td class="r">4.07</td><td class="r">4.07, the chip</td></tr>
+  <tr><td><span class="sw" style="background:#8c8881"></span><code>#8c8881</code></td><td><code>--faint</code></td><td>The printer's grey dot and ring. Not for text</td><td class="r">3.18</td><td class="r">3.41</td><td class="r">3.53</td><td class="r">3.53, the chip</td></tr>
+  <tr class="group"><td colspan="7">Tints written in place, not tokens</td></tr>
+  <tr><td><span class="sw" style="background:#eef3fd"></span><code>#eef3fd</code></td><td></td><td>The current data row</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#e9effb"></span><code>#e9effb</code></td><td></td><td>A selected element in the list</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#f1f0ed"></span><code>#f1f0ed</code></td><td></td><td>An element in the list, hovered</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#f6f5f3"></span><code>#f6f5f3</code></td><td></td><td>A data row, hovered</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+  <tr><td><span class="sw" style="background:#efede9"></span><code>#efede9</code></td><td></td><td>Behind code</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+</table>
+</div>
+
+<h3>As Markdown, to paste</h3>
+<pre style="margin:0;padding:12px 14px;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;font:12px/1.5 var(--mono)">| Colour | Token | Role | On bg | On panel | On white | Lowest where used |
+|---|---|---|---|---|---|---|
+| `#f4f3f1` | `--bg` | Page, behind the panels | — | — | — | — |
+| `#fbfbfa` | `--panel` | Top bar, side panels, data panel, strip under the label | — | — | — | — |
+| `#ffffff` | `--surface` | Fields, buttons, chips, the data table, print bar, dialogs | — | — | — | — |
+| `#e7e5e1` | `--stage` | Behind the label | — | — | — | — |
+| `#e2e0dc` | `--line` | Dividers; edges of fields, buttons and chips | — | 1.27 | 1.32 | — |
+| `#cbc8c2` | `--line-strong` | Edges on hover; the printable area's outline | — | 1.61 | 1.67 | — |
+| `#1c1b1a` | `--text` | Text; success messages, with a ✓; code | 15.5 | 16.6 | 17.2 | 14.7, behind code |
+| `#6f6c66` | `--muted` | Labels, headings, hints, readouts; counts, row numbers, element kinds, empty lists | 4.72 | 5.05 | 5.23 | 4.54, a selected element |
+| `#d42b20` | `--red` | Prints red; errors and printer trouble in words | 4.55 | 4.87 | 5.04 | 4.87, the panel |
+| `#965b0a` | `--warn` | Warnings under the label, with a ⚠ | 4.99 | 5.34 | 5.53 | 5.34, the panel |
+| `#141414` | `--ink` | Primary button and selected segment (white text on it, 18.4), print progress, checkboxes | 16.6 | 17.8 | 18.4 | — |
+| `#2f6fdf` | `--accent` | Selection and keyboard focus. Text only on the label: blank captions on a white backing, and white on it for "Editing" (4.71) | 4.25 | 4.55 | 4.71 | 4.71, white |
+| `#2f8f4e` | `--ok` | The printer's ready dot. Not for text | 3.67 | 3.93 | 4.07 | 4.07, the chip |
+| `#8c8881` | `--faint` | The printer's grey dot and ring. Not for text | 3.18 | 3.41 | 3.53 | 3.53, the chip |
+| `#eef3fd` | — | The current data row | — | — | — | — |
+| `#e9effb` | — | A selected element in the list | — | — | — | — |
+| `#f1f0ed` | — | An element in the list, hovered | — | — | — | — |
+| `#f6f5f3` | — | A data row, hovered | — | — | — | — |
+| `#efede9` | — | Behind code | — | — | — | — |
+
+Text needs 4.5 : 1 on every background it is used on; marks need 3 : 1.</pre>
+
+<!-- ======================================================================= -->
+<h2>Seen, not changed here</h2>
+<ul>
+  <li><strong>Field and button edges</strong> are <code>--line</code>, 1.27 : 1 on the panel. WCAG asks 3 : 1 for the edge that shows where a control is. A separate question, with more of the editor's look riding on it; worth a study of its own.</li>
+  <li><strong>Disabled buttons</strong> are faded to 45 % (35 % in segmented controls). WCAG doesn't hold inactive controls to a ratio, so these stay.</li>
+  <li><strong><code>--red-soft</code></strong> (<code>#fbe9e7</code>) was defined in <code>style.css</code> and used nowhere. Removed when the palette was written down.</li>
+</ul>
+
+<h2>Chosen, 2026-12-04, and built</h2>
+<p>Every recommendation was taken: F1, M1, O1, W1, A1 and C1. The palette above is in <code>docs/development.md</code>, under Design.</p>
+<ol class="decide">
+  <li>Faint text: <strong>F1</strong>, the muted grey, or F2, three greys with the muted one darker.</li>
+  <li>The printer's grey dot: <strong>M1</strong> <code>#8c8881</code>, or keep <code>#a19d96</code>.</li>
+  <li>Success messages: <strong>O1</strong>, the text colour with a ✓, or O2, a darker green <code>#237640</code>.</li>
+  <li>Warnings: <strong>W1</strong> <code>#965b0a</code>, or W2 <code>#8f5709</code>.</li>
+  <li>Blank captions: <strong>A1</strong>, a white backing, or A2, a darker blue <code>#2963cc</code> throughout.</li>
+  <li>Field names in the Data hint: <strong>C1</strong>, code in the text colour, or leave it at 4.48.</li>
+  <li>Then: the palette table above goes into <code>docs/development.md</code>, with the choices made.</li>
+</ol>
+
+</main>
+</body>
+</html>

@@ -65,7 +65,7 @@ Oh-Brother grows one milestone at a time. Each milestone is a minor version (0.2
 
 - [x] `run.sh` and `run.bat` offer to build the folder the first time, for the default systems, this computer only, or the default systems and extended support, and to update what's out of date after that
 - [x] The build written in Python and shared by every system, so Windows can build itself
-- [x] Clearer build output: numbered steps, how long each took, what failed, and what to do next
+- [x] Clearer build output: numbered steps, how long each took, what failed, and what to do next (study: `design/build-output.html`)
 - [x] A plain build makes the default systems, Linux x86_64, macOS Apple Silicon and Windows; `--all` adds extended support, Linux ARM and macOS Intel; `--here` and `--os` choose others; folders already up to date are skipped
 - [x] MarkupSafe built for each system, so the shared packages come out the same wherever they're built
 - [x] The folder is copied to a computer's disk and run there, and nothing is written outside it; updates leave `data` alone

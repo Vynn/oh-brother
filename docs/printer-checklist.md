@@ -1,6 +1,6 @@
 # Printer checklist
 
-The tests compare every label image and print job byte for byte, but they can't show what the printer does with them. Before a release that changes printing (`render.py`, `printer.py`, `tapes.py`, `barcodes.py`, or the Pillow, brother_ql or python-barcode versions), go through this list on a real QL-820NWB. It takes about ten minutes and a metre or so of tape.
+The tests compare every label image and print job byte for byte, but they can't show what the printer does with them, or what a real computer does with the folder. Before a release that changes printing (`render.py`, `printer.py`, `tapes.py`, `barcodes.py`, or the Pillow, brother_ql or python-barcode versions), go through the printing sections on a real QL-820NWB. It takes about ten minutes and a metre or so of tape. The sections from "Windows" on say for themselves which changes they're for.
 
 Start the app with a separate data folder, so your own templates and settings stay out of it:
 

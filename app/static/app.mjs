@@ -1103,7 +1103,7 @@ $("#tplSave").addEventListener("click", async () => {
       if (!confirm(`Replace your template “${n}”?`)) return;
       await put(true);
     }
-    status(`Saved “${n}”`, "ok", "#tplStatus");
+    status(`✓ Saved “${n}”`, "ok", "#tplStatus");
     drawTemplates();
   } catch (e) { status(e.message, "err", "#tplStatus"); }
 });
@@ -1268,7 +1268,8 @@ $("#copies").addEventListener("input", drawPrintButton);
 $("#copies").addEventListener("change", (ev) => { ev.target.value = copies(); });
 
 // A status line: the print bar's, or the templates' (#tplStatus) or Data
-// panel's (#dataStatus). cls: "now" (in the text colour), "ok", "err" or none (grey).
+// panel's (#dataStatus). cls: "now" or "ok" (in the text colour; put a ✓ in the words
+// for "ok"), "err" or none (grey).
 function status(msg, cls = "", where = "#printStatus") {
   const s = $(where);
   if (!s) return;   // an image's line (#imgStatus) is gone once another element is selected
@@ -1446,7 +1447,7 @@ async function saveSettings() {
 
 async function testPrinter(target) {
   const j = await api("/api/test", { method: "POST", body: {} });   // the server takes only JSON
-  if (target) { target.textContent = j.message; target.className = "status " + (j.ok ? "ok" : "err"); }
+  if (target) { target.textContent = (j.ok ? "✓ " : "") + j.message; target.className = "status " + (j.ok ? "ok" : "err"); }
   refreshStatus();
   return j.ok;
 }

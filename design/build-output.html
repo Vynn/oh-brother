@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study · What the build says</title>
+<style>
+/* The editor's own tokens (app/static/style.css), copied so this page stands alone */
+:root {
+  --bg: #f4f3f1; --panel: #fbfbfa; --surface: #ffffff; --line: #e2e0dc; --line-strong: #cbc8c2;
+  --text: #1c1b1a; --muted: #6f6c66; --faint: #a19d96; --ink: #141414;
+  --red: #d42b20; --accent: #2f6fdf; --ok: #2f8f4e; --stage: #e7e5e1;
+  --font: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  /* The terminal, for this page only. A real terminal uses its own theme. */
+  --term-bg: #1f1e1c; --term-bar: #2b2a27; --term-text: #ecebe8; --term-muted: #a8a49c; --term-red: #ff8a7a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 var(--font); color: var(--text); background: var(--bg); }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
+h2 { font-size: 15px; font-weight: 650; margin: 44px 0 4px; }
+h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 2px; }
+.lede { font-size: 14px; color: var(--muted); }
+.note { color: var(--muted); }
+.below { margin-top: 8px; }
+code { font-family: var(--mono); font-size: 12px; background: #efede9; padding: 0 3px; border-radius: 3px; }
+.rec { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+
+/* A terminal window: a title strip saying where it is, then the transcript */
+figure.tf { margin: 0 0 8px; max-width: 100%; }
+figure.tf figcaption { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+.term { background: var(--term-bg); color: var(--term-text); border-radius: 8px; overflow: hidden; max-width: 680px; }
+.tbar { background: var(--term-bar); color: var(--term-muted); font-size: 11px; padding: 5px 12px; letter-spacing: .02em; }
+.term pre { margin: 0; padding: 12px 14px 14px; font: 12px/1.55 var(--mono); overflow-x: auto; }
+.term .m { color: var(--term-muted); }
+.term .in { font-weight: 700; }
+.term .b { font-weight: 700; }
+.term .bad { color: var(--term-red); font-weight: 700; }
+
+table.facts { border-collapse: collapse; margin: 8px 0 0; font-size: 12px; }
+table.facts th, table.facts td { text-align: left; padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.facts th { color: var(--muted); font-weight: 600; }
+table.facts td:first-child { white-space: nowrap; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(0,0,0,.08); }
+ol.decide { padding-left: 20px; } ol.decide li { margin: 0 0 8px; max-width: 75ch; }
+
+@media (max-width: 700px) {
+  main { padding: 28px 16px 60px; }
+  table.facts td:first-child { white-space: normal; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>What the build says</h1>
+<p class="lede">Study for 0.8, "Build on first run". Today <code>sh build.sh</code> prints a line as each part starts, then curl's progress bar or nothing while pip works, and ends with "done" and two folder sizes. When something fails, the last line is whatever the failing tool said. This page shows what the build and the launchers would say instead: a plain build, each way a build can end, the question when this computer isn't included, and the first run of <code>run.sh</code> and <code>run.bat</code>. Times, sizes and versions are examples.</p>
+<p><strong>Decided, 2026-12-03:</strong> a plain build makes Linux x86_64, macOS Apple Silicon and Windows. <code>--os</code> builds exactly the systems named, with commas between; <code>--here</code> this computer only; <code>--all</code> all five; names without <code>--os</code> work as <code>--os</code>, with a note saying so. A plain build that leaves out this computer says so and asks, Enter meaning no, and with no terminal to ask in it stops. <code>run.sh</code> and <code>run.bat</code> offer to build this computer only, Enter meaning yes, and say how to make a folder for every system. Each part is built in a temporary folder on the computer's own disk, then copied in; downloads go through curl and are checked against their SHA-256.</p>
+
+<h3>What the build does</h3>
+<p>Proposed, not built.</p>
+<table class="facts">
+  <tr><th>Names</th><td>The output names systems as people do: Linux x86_64, Linux ARM, macOS Apple Silicon, macOS Intel, Windows. Commands use <code>linux-x86_64</code>, <code>linux-aarch64</code>, <code>macos-arm64</code>, <code>macos-x86_64</code>, <code>windows-x86_64</code>.</td></tr>
+  <tr><th>First</th><td>The build needs this computer's Python to install packages. When the folder hasn't a current one, <code>build.sh</code> (or <code>build.bat</code>) downloads it first, into a temporary folder, and says so on a line of its own: "Getting Python to run the build". If this computer is one of the systems being built, step 1 copies that Python in; if not, it's removed at the end.</td></tr>
+  <tr><th>Steps</th><td>Python for each system, this computer's first, then the packages every system shares, then each system's own (Pillow and MarkupSafe). Each step is built in the temporary folder, copied in and swapped for the old one, so a step is either done or not started.</td></tr>
+  <tr><th>Up to date</th><td>A step whose result is already in the folder, built from the same pinned versions, is skipped. So a build that stopped finishes where it left off.</td></tr>
+  <tr><th>Where</th><td>From any folder, a FAT thumbdrive on Linux included, since nothing is unpacked or installed onto the drive directly. That's not yet tried.</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2>A · The steps</h2>
+
+<h3>A1 · One line each, numbered <span class="rec">chosen</span></h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Getting Python to run the build: Linux x86_64, 33 MB<span class="m"> · 9 s</span>
+
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> copied in<span class="m"> · 2 s</span>
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> downloaded 24 MB<span class="m"> · 6 s</span>
+ 3/7  Python for Windows <span class="m">.................</span> downloaded 21 MB<span class="m"> · 5 s</span>
+ 4/7  Shared packages <span class="m">....................</span> installed 12 packages<span class="m"> · 8 s</span>
+ 5/7  Packages for Linux x86_64 <span class="m">..........</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+ 6/7  Packages for macOS Apple Silicon <span class="m">...</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+ 7/7  Packages for Windows <span class="m">...............</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+
+Done in 39 s. This folder runs on Linux x86_64, macOS Apple Silicon
+and Windows. <span class="m">Every download matched its checksum.</span>
+Start it with  sh run.sh  here, or  run.bat  on Windows.</pre></div></figure>
+<p class="note below">A fresh copy on Linux. The number says how far along it is, the dots lead the eye to the result, and the time is in grey, after it. The last lines say what the folder now runs on and what to type next. <strong>For:</strong> short, the same shape every time, and each line is finished once written, so it reads the same in a log. <strong>Against:</strong> what each system has is spread over two lines.</p>
+
+<h3>A2 · Grouped by system</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Getting Python to run the build: Linux x86_64, 33 MB<span class="m"> · 9 s</span>
+
+Building Oh-Brother 0.8.0 for 3 systems
+
+Linux x86_64<span class="m"> · this computer</span>
+  Python <span class="m">.................................</span> copied in<span class="m"> · 2 s</span>
+  Packages <span class="m">...............................</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+macOS Apple Silicon
+  Python <span class="m">.................................</span> downloaded 24 MB<span class="m"> · 6 s</span>
+  Packages <span class="m">...............................</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+Windows
+  Python <span class="m">.................................</span> downloaded 21 MB<span class="m"> · 5 s</span>
+  Packages <span class="m">...............................</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+Shared by all three
+  Packages <span class="m">...............................</span> installed 12 packages<span class="m"> · 8 s</span>
+
+Done in 39 s. This folder runs on Linux x86_64, macOS Apple Silicon
+and Windows. <span class="m">Every download matched its checksum.</span></pre></div></figure>
+<p class="note below"><strong>For:</strong> what each system has is in one place. <strong>Against:</strong> longer, with no count of how far along it is, and the shared packages, which every system needs, end up at the bottom.</p>
+
+<!-- ======================================================================= -->
+<h2>B · Colour</h2>
+<h3>B1 · Words only <span class="rec">chosen</span></h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> failed<span class="m"> · after 5 s</span>
+
+Couldn't download Python for macOS Apple Silicon. curl said:
+  curl: (6) Could not resolve host: github.com
+That's usually no internet connection. Step 1 is kept, and nothing
+half-made was left. Check the connection, then run  sh build.sh
+again: what's done is skipped.</pre></div></figure>
+<h3>B2 · Words, with bold and one red</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+<span class="b">Building Oh-Brother 0.8.0 for:</span>
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> <span class="bad">failed</span><span class="m"> · after 5 s</span>
+
+Couldn't download Python for macOS Apple Silicon. curl said:
+  curl: (6) Could not resolve host: github.com
+That's usually no internet connection. Step 1 is kept, and nothing
+half-made was left. Check the connection, then run  sh build.sh
+again: what's done is skipped.</pre></div></figure>
+<p class="note below">The words carry everything in both; colour is never the only sign. <strong>B1 for:</strong> looks the same in every terminal, Windows' Command Prompt included, and in logs and CI. <strong>B2 for:</strong> a failure stands out when scrolling back. <strong>B2 against:</strong> Windows' Command Prompt prints colour codes as stray characters unless the build first switches them on there, and logs get them too unless it checks where its output goes. It would also respect <a href="https://no-color.org/"><code>NO_COLOR</code></a>. The red is the terminal's own, so how it reads depends on its theme.</p>
+
+<!-- ======================================================================= -->
+<h2>C · While a step is running</h2>
+
+<h3>C1 · On the step's own line <span class="rec">chosen</span></h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux · one line, over time</div><pre> 2/7  Python for macOS Apple Silicon <span class="m">.....</span> downloading 14 of 24 MB
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> checking, unpacking
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> copying 41 of 98 MB
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> downloaded 24 MB<span class="m"> · 22 s</span></pre></div></figure>
+<p class="note below">The result's place shows what's happening, counted in megabytes, and is replaced by the result. Copying is counted too, since on a slow thumbdrive it can take longer than the download. Outside a terminal, in a log or in CI, only the finished line is written. The count changes at most once a second.</p>
+
+<h3>C2 · curl's progress bar</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre> 1/7  Python for Linux x86_64 <span class="m">............</span> copied in<span class="m"> · 2 s</span>
+ 2/7  Python for macOS Apple Silicon
+##########################################                       62.4%
+ 3/7  Python for Windows
+###########                                                      17.0%</pre></div></figure>
+<p class="note below"><strong>For:</strong> curl draws it, so there's less to build. <strong>Against:</strong> a bar left behind for every download, and nothing while unpacking, copying or installing.</p>
+
+<!-- ======================================================================= -->
+<h2>D · How a build ends</h2>
+<p>In the chosen forms, A1, B1 and C1. When a step fails or is stopped, the line says so, then a short paragraph says what happened, what's kept, and what to do.</p>
+
+<h3>Nothing to do: each step listed <span class="rec">chosen</span></h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> up to date
+ 3/7  Python for Windows <span class="m">.................</span> up to date
+ 4/7  Shared packages <span class="m">....................</span> up to date
+ 5/7  Packages for Linux x86_64 <span class="m">..........</span> up to date
+ 6/7  Packages for macOS Apple Silicon <span class="m">...</span> up to date
+ 7/7  Packages for Windows <span class="m">...............</span> up to date
+
+Nothing to do: everything was up to date (2 s).</pre></div></figure>
+<p class="note below"><strong>For:</strong> the same shape as any other build, and it shows at a glance what the folder carries.</p>
+
+<h3>Nothing to do: one line</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Everything is up to date for Linux x86_64 (this computer), macOS
+Apple Silicon and Windows. Nothing to do (2 s).</pre></div></figure>
+<p class="note below"><strong>For:</strong> shortest. <strong>Against:</strong> a second shape to learn.</p>
+
+<h3>Stopped with Ctrl+C</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> downloaded 24 MB<span class="m"> · 6 s</span>
+ 3/7  Python for Windows <span class="m">.................</span> downloaded 21 MB<span class="m"> · 5 s</span>
+ 4/7  Shared packages <span class="m">....................</span> stopped
+
+Stopped with Ctrl+C after 15 s. Steps 1–3 are done and kept, and
+nothing half-made was left. Run  sh build.sh  again to finish: what's
+done is skipped.</pre></div></figure>
+
+<h3>No internet</h3>
+<p class="note">As in B1 above.</p>
+
+<h3>A download that doesn't match its checksum</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> failed<span class="m"> · after 7 s</span>
+
+The download doesn't match the checksum this version of Oh-Brother
+expects, so it wasn't used.
+  expected  8392b6ea51d94391befb2c31ebe75463f045d0b69dfcf5e1bb3234e1f5fa3405
+  received  5c1f0e93d2a7b8846e01fa3c9d27b5e40c6a1f8b2d9e7c3a4b5f6e0d1c2b3a49
+It may have been cut short or changed on the way. Step 1 is kept.
+Try again later. If it happens again, please report it at
+https://github.com/Vynn/oh-brother/issues</pre></div></figure>
+
+<h3>pip fails</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+ 1/7  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/7  Python for macOS Apple Silicon <span class="m">.....</span> up to date
+ 3/7  Python for Windows <span class="m">.................</span> up to date
+ 4/7  Shared packages <span class="m">....................</span> failed<span class="m"> · after 4 s</span>
+
+pip couldn't install the shared packages. Its last lines:
+  ERROR: Could not find a version that satisfies the requirement flask==3.1.3
+  ERROR: No matching distribution found for flask==3.1.3
+Steps 1–3 are kept. If you've changed a requirements file, see
+"Changing a package" in docs/development.md. Otherwise, try again later.</pre></div></figure>
+<p class="note below">pip's own last lines, indented, so whoever reports it has them.</p>
+
+<h3>Names without --os</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh linux-x86_64 windows-x86_64
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), Windows
+<span class="m">  The same as  sh build.sh --os linux-x86_64,windows-x86_64</span>
+
+ 1/4  Python for Linux x86_64 <span class="m">............</span> up to date
+<span class="m"> …</span></pre></div></figure>
+
+<h3>--newest, for the monthly check</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh build.sh --newest
+Building Oh-Brother 0.8.0 with the newest packages, not the pinned
+ones. Their downloads aren't checked against checksums. For:
+  Linux x86_64 (this computer), macOS Apple Silicon, Windows
+
+<span class="m"> …</span>
+
+Done in 41 s. These are the newest packages: run  sh build.sh  to put
+the pinned ones back.</pre></div></figure>
+
+<!-- ======================================================================= -->
+<h2>E · When the build leaves out this computer</h2>
+<p>A plain build on Linux ARM or an Intel Mac. The question comes before anything is downloaded.</p>
+
+<h3>Answered with Enter</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · macOS Intel</div><pre><span class="m">$ </span>sh build.sh
+A plain build makes Oh-Brother for Linux x86_64, macOS Apple Silicon
+and Windows. This computer is macOS Intel, which isn't one of them,
+so the folder wouldn't run here.
+
+To choose the systems:
+  sh build.sh --here     <span class="m">this computer only</span>
+  sh build.sh --all      <span class="m">all five systems</span>
+  sh build.sh --os macos-x86_64,linux-x86_64,windows-x86_64
+                         <span class="m">the ones you name, with commas between</span>
+<span class="m">Names: linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64</span>
+
+Build for Linux x86_64, macOS Apple Silicon and Windows anyway? [y/N] 
+Nothing was built.</pre></div></figure>
+
+<h3>Answered y</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · macOS Intel</div><pre><span class="m">$ </span>sh build.sh
+<span class="m"> …</span>
+Build for Linux x86_64, macOS Apple Silicon and Windows anyway? [y/N] <span class="in">y</span>
+
+Getting Python to run the build: macOS Intel, 23 MB<span class="m"> · 6 s</span>
+
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64, macOS Apple Silicon, Windows (not this computer)
+
+ 1/6  Python for Linux x86_64 <span class="m">............</span> downloaded 33 MB<span class="m"> · 9 s</span>
+<span class="m"> …</span>
+ 6/6  Packages for Windows <span class="m">...............</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+
+Done in 44 s. This folder runs on Linux x86_64, macOS Apple Silicon
+and Windows, not on this computer. The Python that ran the build has
+been removed. <span class="m">Every download matched its checksum.</span></pre></div></figure>
+
+<h3>No terminal to ask in</h3>
+<figure class="tf"><div class="term"><div class="tbar">CI log · macOS Intel</div><pre><span class="m">$ </span>sh build.sh
+A plain build makes Oh-Brother for Linux x86_64, macOS Apple Silicon
+and Windows. This computer is macOS Intel, which isn't one of them,
+so the folder wouldn't run here.
+
+To choose the systems:
+  sh build.sh --here     <span class="m">this computer only</span>
+  sh build.sh --all      <span class="m">all five systems</span>
+  sh build.sh --os macos-x86_64,linux-x86_64,windows-x86_64
+                         <span class="m">the ones you name, with commas between</span>
+<span class="m">Names: linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64</span>
+
+There's no terminal to ask in, so nothing was built. To build without
+being asked, name the systems with --os.</pre></div></figure>
+<p class="note below">The same explanation, then why it stopped. Nothing waits for an answer that can't come.</p>
+
+<!-- ======================================================================= -->
+<h2>F · The first run</h2>
+<p><code>run.sh</code> and <code>run.bat</code> ask, build this computer only, say how to make the folder ready for the others, then start the app.</p>
+
+<h3>Linux</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh run.sh
+Oh-Brother isn't built for this computer yet. Building it downloads
+about 40 MB and takes a minute or so.
+Build it now? [Y/n] 
+
+Getting Python to run the build: Linux x86_64, 33 MB<span class="m"> · 9 s</span>
+
+Building Oh-Brother 0.8.0 for this computer only:
+  Linux x86_64
+
+ 1/3  Python for Linux x86_64 <span class="m">............</span> copied in<span class="m"> · 2 s</span>
+ 2/3  Shared packages <span class="m">....................</span> installed 12 packages<span class="m"> · 8 s</span>
+ 3/3  Packages for Linux x86_64 <span class="m">..........</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+
+Done in 23 s. This folder runs on this computer only: Linux x86_64.
+To take it to other computers, run  sh build.sh  too. It adds
+macOS Apple Silicon and Windows. <span class="m">Every download matched its checksum.</span>
+
+Oh-Brother 0.8.0 running at http://127.0.0.1:8620  (closes with its window, or Ctrl+C)</pre></div></figure>
+
+<h3>Answered n</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh run.sh
+Oh-Brother isn't built for this computer yet. Building it downloads
+about 40 MB and takes a minute or so.
+Build it now? [Y/n] <span class="in">n</span>
+Not built. To build it later:  sh build.sh --here</pre></div></figure>
+
+<h3>Started without a terminal</h3>
+<figure class="tf"><div class="term"><div class="tbar">Launched without a terminal · Linux</div><pre>Oh-Brother isn't built for this computer yet. Run  sh run.sh  in a
+terminal to build it.</pre></div></figure>
+<p class="note below">For when it's started from a file manager or a launcher, where nobody could answer.</p>
+
+<h3>Windows, double-clicked</h3>
+<figure class="tf"><div class="term"><div class="tbar">Command Prompt · double-clicked run.bat</div><pre>Oh-Brother isn't built for this computer yet. Building it downloads
+about 30 MB and takes a minute or so.
+Build it now? [Y/n] 
+
+Getting Python to run the build: Windows, 21 MB<span class="m"> · 9 s</span>
+
+Building Oh-Brother 0.8.0 for this computer only:
+  Windows
+
+ 1/3  Python for Windows <span class="m">.................</span> copied in<span class="m"> · 2 s</span>
+ 2/3  Shared packages <span class="m">....................</span> installed 12 packages<span class="m"> · 8 s</span>
+ 3/3  Packages for Windows <span class="m">...............</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+
+Done in 23 s. This folder runs on this computer only: Windows.
+To take it to other computers, run  build.bat  too. It adds
+Linux x86_64 and macOS Apple Silicon. <span class="m">Every download matched its checksum.</span>
+
+Oh-Brother 0.8.0 running at http://127.0.0.1:8620  (closes with its window, or Ctrl+C)</pre></div></figure>
+<p class="note below">The same words, in the Command Prompt window that stays open while the app runs. Windows needs no other computer any more: <code>build.bat</code> makes the folder for every system there too.</p>
+
+<h3>An older folder: every system it carries <span class="rec">chosen</span></h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh run.sh
+This version of Oh-Brother needs newer packages than this folder has.
+Updating downloads what's changed, for each system the folder carries:
+Linux x86_64 and Windows.
+Update it now? [Y/n] 
+
+Building Oh-Brother 0.8.0 for:
+  Linux x86_64 (this computer), Windows
+
+ 1/5  Python for Linux x86_64 <span class="m">............</span> up to date
+ 2/5  Python for Windows <span class="m">.................</span> up to date
+ 3/5  Shared packages <span class="m">....................</span> installed 12 packages<span class="m"> · 8 s</span>
+ 4/5  Packages for Linux x86_64 <span class="m">..........</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+ 5/5  Packages for Windows <span class="m">...............</span> installed Pillow, MarkupSafe<span class="m"> · 3 s</span>
+
+Done in 15 s. This folder runs on Linux x86_64 and Windows.
+<span class="m">Every download matched its checksum.</span>
+
+Oh-Brother 0.8.0 running at http://127.0.0.1:8620  (closes with its window, or Ctrl+C)</pre></div></figure>
+<p class="note below">After <code>git pull</code>, or a new download with the old <code>data</code> folder moved in. <strong>For:</strong> the folder stays whole: a thumbdrive updated on Linux still starts on Windows. <strong>Against:</strong> it downloads for systems this computer doesn't use.</p>
+
+<h3>An older folder: this computer only</h3>
+<figure class="tf"><div class="term"><div class="tbar">Terminal · Linux</div><pre><span class="m">$ </span>sh run.sh
+This version of Oh-Brother needs newer packages than this folder has.
+Update it for this computer now? [Y/n] 
+
+<span class="m"> …</span>
+
+Done in 12 s. Windows in this folder still has the older packages: it
+updates when you start  run.bat  there, or run
+  sh build.sh --os linux-x86_64,windows-x86_64
+
+Oh-Brother 0.8.0 running at http://127.0.0.1:8620  (closes with its window, or Ctrl+C)</pre></div></figure>
+<p class="note below"><strong>For:</strong> the smallest download. <strong>Against:</strong> each system updates when it's next started, which needs the internet there, and until then the folder is half old.</p>
+
+<!-- ======================================================================= -->
+<h2>Keyboard, screen readers and motion</h2>
+<p>Plain text, one finished line per step, so a screen reader reading the terminal hears each result once. No spinners and nothing animated: the only thing that changes in place is C1's count, at most once a second, and only in a terminal. Questions are answered with <kbd>y</kbd>, <kbd>n</kbd> or <kbd>Enter</kbd>, and say which one Enter means in capitals: <code>[y/N]</code>, <code>[Y/n]</code>.</p>
+
+<h2>Colour and contrast</h2>
+<p class="note">This page's terminal, standing in for a real one, which uses its own theme.</p>
+<table class="facts">
+  <tr><th>Colour</th><th>Role</th><th>On <code>#1f1e1c</code></th></tr>
+  <tr><td><span class="sw" style="background:#ecebe8"></span><code>#ecebe8</code> text</td><td>steps, results, messages</td><td>14.0 : 1</td></tr>
+  <tr><td><span class="sw" style="background:#a8a49c"></span><code>#a8a49c</code> muted</td><td>dots, times, the prompt, notes</td><td>6.7 : 1</td></tr>
+  <tr><td><span class="sw" style="background:#ff8a7a"></span><code>#ff8a7a</code> red</td><td>"failed", in B2 only</td><td>7.3 : 1</td></tr>
+</table>
+
+<h2>Chosen, 2026-12-03</h2>
+<ol class="decide">
+  <li>The steps: <strong>A1</strong>, one line each, numbered.</li>
+  <li>Colour: <strong>B1</strong>, words only.</li>
+  <li>While running: <strong>C1</strong>, on the step's own line.</li>
+  <li>Nothing to do: <strong>each step listed</strong>.</li>
+  <li>An older folder from <code>run.sh</code>: <strong>every system it carries</strong>.</li>
+  <li>The wording: as written here.</li>
+</ol>
+
+</main>
+</body>
+</html>

@@ -15,12 +15,8 @@ case "$(uname -s)-$(uname -m)" in
     *) echo "Unsupported system: $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 
-# The bundled runtime, or the copy run.sh makes when the drive can't run programs
 PY="$HERE/runtime/$PLAT/python/bin/python3"
 [ "$PLAT" = windows-x86_64 ] && PY="$HERE/runtime/$PLAT/python/python.exe"
-if ! "$PY" -c "" 2>/dev/null; then
-    PY="${XDG_CACHE_HOME:-$HOME/.cache}/oh-brother/$PLAT/python/bin/python3"
-fi
 if ! "$PY" -c "" 2>/dev/null || [ ! -d "$HERE/vendor/$PLAT" ]; then
     echo "No runtime for $PLAT. Run:  sh build.sh --here" >&2
     exit 1

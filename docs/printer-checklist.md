@@ -62,24 +62,27 @@ Note anything that fails, with a photo of the label, before releasing.
 
 ## Windows
 
-Before a release that changes `run.bat` or the Windows build, on a Windows PC with the folder built for Windows (`sh build.sh windows-x86_64`). To keep your own templates out of it, start it from a Command Prompt with `run.bat --data %TEMP%\oh-brother-check`.
+Before a release that changes `run.bat`, `build.bat` or the Windows build, on a Windows PC, with a fresh copy of the folder in Documents. To keep your own templates out of it, start it from a Command Prompt with `run.bat --data %TEMP%\oh-brother-check`.
 
-- [ ] From a thumbdrive: double-click `run.bat`. The editor opens in the default browser, and the printer chip says what the printer has loaded.
+- [ ] Double-click `run.bat`. It asks what to build the folder for. Enter builds the default systems, with a numbered line for each step, then the editor opens in the default browser, and the printer chip says what the printer has loaded.
 - [ ] Print a black and red label. It matches the same label printed from Linux.
 - [ ] *Save PNG* saves the file through the browser.
 - [ ] Close the browser window. The app stops within about 10 seconds, and the Command Prompt window closes.
-- [ ] Start it again and press Ctrl+C in the Command Prompt window. It stops.
-- [ ] Copy the folder into Documents and start it there. It works the same, with the templates saved on the thumbdrive.
+- [ ] Start it again: it goes straight to the editor. Press Ctrl+C in the Command Prompt window. It stops.
+- [ ] On a second fresh copy, answer 2: it builds Windows only, and the editor opens.
 - [ ] `run.bat --lan` in a Command Prompt. Another device on the network opens the address it prints, once Windows Firewall has allowed it.
 
-## Thumbdrives
+## First run and the folder
 
-Before a release that changes `build.sh` or `run.sh`, with a FAT32 or exFAT thumbdrive, on Linux and on a Mac.
+Before a release that changes `build.sh`, `run.sh` or `tools/build.py`, on Linux and on a Mac, with a fresh copy of the folder on the computer's disk.
 
-- [ ] On a Mac, a fresh copy on the drive: `sh build.sh macos-arm64 linux-x86_64` finishes, and `sh run.sh` on the drive opens the editor and prints.
-- [ ] Plug that drive into Linux: `sh run.sh` starts the app and prints. If the drive won't run programs, it first says it's copying the runtime to `~/.cache`.
-- [ ] On Linux, `sh build.sh` in a fresh copy on the drive stops at once, saying to build on the computer.
-- [ ] On Linux, build in a folder on the computer, copy it to the drive with the file manager, and start it from the drive. It starts and prints.
+- [ ] `sh run.sh` asks what to build the folder for. Enter builds the default systems, then the editor opens and prints.
+- [ ] On a second fresh copy, answer 2: it builds this computer only, and the editor opens.
+- [ ] Start it again: it goes straight to the editor.
+- [ ] Copy the built folder to a thumbdrive, and from there to the other computer's disk, Linux to Mac or the other way. `sh run.sh` there starts the editor without building.
+- [ ] Start a folder from a FAT32 or exFAT thumbdrive on Linux. `run.sh` says to copy the folder to the computer's disk.
+- [ ] Copy a newer version's files over an older folder, as the README's "Updating" says. `sh run.sh` offers to update, and afterwards your templates are all there.
+- [ ] Look for anything the app or the build left outside the folder: nothing named `oh-brother` or `pip` is new in `~/.cache`, or on a Mac in `~/Library/Caches`.
 
 ## New versions
 

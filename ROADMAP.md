@@ -63,19 +63,20 @@ Oh-Brother grows one milestone at a time. Each milestone is a minor version (0.2
 
 ## 0.8 · Build on first run
 
-- [ ] `run.sh` and `run.bat` offer to build what this computer needs the first time, and what's out of date after that
-- [ ] The build written in Python and shared by every system, so Windows can build itself
-- [ ] Clearer build output: numbered steps, how long each took, what failed, and what to do next
-- [ ] A plain build makes Linux x86_64, macOS Apple Silicon and Windows; `--all`, `--here` and `--os` choose others; folders already up to date are skipped
-- [ ] MarkupSafe built for each system, so the shared packages come out the same wherever they're built
+- [x] `run.sh` and `run.bat` offer to build the folder the first time, for the default systems, this computer only, or the default systems and extended support, and to update what's out of date after that
+- [x] The build written in Python and shared by every system, so Windows can build itself
+- [x] Clearer build output: numbered steps, how long each took, what failed, and what to do next
+- [x] A plain build makes the default systems, Linux x86_64, macOS Apple Silicon and Windows; `--all` adds extended support, Linux ARM and macOS Intel; `--here` and `--os` choose others; folders already up to date are skipped
+- [x] MarkupSafe built for each system, so the shared packages come out the same wherever they're built
+- [x] The folder is copied to a computer's disk and run there, and nothing is written outside it; updates leave `data` alone
 
 ## Under consideration
 
 Not scheduled yet.
 
 - Click-to-launch: a Quit button, a single running instance, an Ubuntu app-grid launcher (`run.sh --install`), a macOS `.app` wrapper, and an app icon
-- Installing a new version from the app, once it's settled how a download is checked and whether it asks first
-- ARM Linux and Intel Macs tried in real use (CI has built and tested them since 0.3.5)
-- Windows tried in real use with a printer, from a thumbdrive and from the hard drive (CI has tested it since 0.7.0)
+- Installing a new version from the app, once it's settled how a download is checked and whether it asks first. It replaces everything but `data`, which holds the user's templates and settings.
+- Extended support, ARM Linux and Intel Macs, tried in real use (CI has built and tested them since 0.3.5)
+- Windows tried in real use with a printer (CI has tested it since 0.7.0)
 - Two-colour images: the black and red parts of one image printed in their own colours
 - More barcodes: UPC-E for small packages, and GS1-128 for shipping labels

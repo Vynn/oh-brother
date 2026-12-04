@@ -1,6 +1,7 @@
 @echo off
 rem Oh-Brother build for Windows. In a Command Prompt, in this folder:
-rem     build.bat            Linux x86_64, macOS Apple Silicon and Windows
+rem     build.bat            the default systems: Linux x86_64, macOS Apple
+rem                          Silicon and Windows
 rem     build.bat --here     this computer only
 rem     build.bat --help     the other options
 rem This file needs Windows line endings (see .gitattributes).
@@ -12,12 +13,17 @@ rem SHA-256 in runtime.txt with certutil, unpacked with Windows' own tar.exe,
 rem and removed afterwards. curl.exe and tar.exe come with Windows 10 from
 rem version 1803 on. Others may be on PATH, Git's among them, so the build
 rem names Windows' own.
+rem
+rem Everything is written inside this folder: the temporary Python and the
+rem build's working files go in runtime\work, which is removed at the end.
+rem A build stopped with Ctrl+C and Y may leave it, and the next clears it.
 
 setlocal EnableExtensions DisableDelayedExpansion
 set "HERE=%~dp0"
 set "PLAT=windows-x86_64"
 set "SYS32=%SystemRoot%\System32"
-set "WORK="
+set "WORK=%HERE%runtime\work"
+set "START=%HERE%runtime\work\starter"
 set "FETCHED="
 set "STATUS=1"
 
@@ -37,8 +43,12 @@ for /f "usebackq eol=# tokens=1-3" %%a in ("%HERE%runtime.txt") do (
     )
 )
 
+rem A working folder left by a build that was stopped outright
+if exist "%WORK%" rmdir /s /q "%WORK%"
+
 rem This computer's runtime in the folder, if it's current and runs here.
-rem Windows can be set not to run programs from a thumbdrive.
+rem Windows, or antivirus software, can be set not to run programs from
+rem some places.
 set "RT=%HERE%runtime\%PLAT%"
 set "PY="
 set "CURRENT="
@@ -49,27 +59,26 @@ if "%CURRENT%"=="%STAMP%" (
 if defined PY goto build
 
 for %%t in (curl.exe tar.exe certutil.exe) do if not exist "%SYS32%\%%t" goto oldwindows
-set "WORK=%TEMP%\oh-brother-build-%RANDOM%%RANDOM%"
-mkdir "%WORK%" || goto failed
+mkdir "%START%" || goto failed
 rem build.py ends the line below, timing the download from this marker
-type nul > "%WORK%\started"
+type nul > "%START%\started"
 <nul set /p "=Getting Python to run the build: Windows"
-"%SYS32%\curl.exe" --fail --location --silent --show-error --connect-timeout 30 --speed-limit 1 --speed-time 60 -o "%WORK%\%FILE%" "%URL%/%FILE%" 2> "%WORK%\curl.txt"
+"%SYS32%\curl.exe" --fail --location --silent --show-error --connect-timeout 30 --speed-limit 1 --speed-time 60 -o "%START%\%FILE%" "%URL%/%FILE%" 2> "%START%\curl.txt"
 if errorlevel 1 goto nodownload
 
 rem certutil prints a line about the file, then the checksum. Older versions
 rem put spaces between its bytes.
 set "GOT="
-for /f "skip=1 delims=" %%h in ('certutil -hashfile "%WORK%\%FILE%" SHA256') do if not defined GOT set "GOT=%%h"
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "%START%\%FILE%" SHA256') do if not defined GOT set "GOT=%%h"
 if defined GOT set "GOT=%GOT: =%"
 if /i not "%GOT%"=="%WANT%" goto mismatch
 
-rem Unpacked here, on the computer's own disk. build.py copies it into the
-rem folder, if it's wanted there.
-"%SYS32%\tar.exe" -xzf "%WORK%\%FILE%" -C "%WORK%"
+rem Unpacked to run the build. build.py unpacks it again into the folder,
+rem if it's wanted there.
+"%SYS32%\tar.exe" -xzf "%START%\%FILE%" -C "%START%"
 if errorlevel 1 goto nounpack
-set "PY=%WORK%\python\python.exe"
-set "FETCHED=%WORK%\%FILE%"
+set "PY=%START%\python\python.exe"
+set "FETCHED=%START%\%FILE%"
 
 :build
 if defined FETCHED (
@@ -84,7 +93,7 @@ goto finish
 echo(, failed
 echo(
 echo Couldn't download Python for Windows. curl said:
-for /f "usebackq delims=" %%e in ("%WORK%\curl.txt") do echo   %%e
+for /f "usebackq delims=" %%e in ("%START%\curl.txt") do echo   %%e
 echo Check the connection, then run  %AGAIN%  again.
 goto finish
 
@@ -114,10 +123,10 @@ echo Windows 10 from version 1803 on, and this Windows doesn't have them.
 goto finish
 
 :failed
-echo Couldn't make a temporary folder in %TEMP%.
+echo Couldn't make the folder %START%.
 
 :finish
-if defined WORK rmdir /s /q "%WORK%" 2>nul
+if exist "%WORK%" rmdir /s /q "%WORK%" 2>nul
 rem Double-clicked, keep the window open, so what it says can be read
 echo %CMDCMDLINE% | findstr /i /c:"%~nx0" >nul && pause
 exit /b %STATUS%

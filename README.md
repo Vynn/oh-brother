@@ -1,6 +1,6 @@
 # Oh-Brother
 
-Label printing for a network Brother QL-820NWB, in black or in black and red. It's a local web app that runs from its own folder, with nothing installed on the host, so it can live on a thumbdrive.
+Label printing for a network Brother QL-820NWB, in black or in black and red. It's a local web app that runs from its own folder. Nothing is installed anywhere else: copy the folder where you want it, and delete the folder to remove it.
 
 > **Status: pre-release.** Version 0.7.1 is the current build. Anything may change. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
@@ -10,16 +10,27 @@ Label printing for a network Brother QL-820NWB, in black or in black and red. It
 
 - A Brother QL-820NWB on the network. Other two-colour QL models (QL-800, QL-810W) are selectable but untested.
 - For red: DK-2251 tape (62 mm, black and red), also sold as the DK-22513 3-pack.
-- Linux on x86_64, or a Mac with Apple Silicon. Builds for ARM Linux and Intel Macs pass the tests on every change, but haven't been tried in real use: see the [roadmap](ROADMAP.md).
-- Windows 10 or 11 on x86_64 is new in 0.7 and hasn't been tried with a printer yet: see [Windows](#windows).
+- One of the **default systems**: Linux on x86_64, a Mac with Apple Silicon, or Windows 10 or 11 on x86_64. Windows is new in 0.7 and hasn't been tried with a printer yet: see [Windows](#windows).
+- Or one with **extended support**: Linux on ARM, or a Mac with an Intel processor. These are built and pass the tests on every change, but haven't been tried in real use: see the [roadmap](ROADMAP.md).
+- Internet the first time, to download Python and the packages the app uses.
 
 ## Run
 
-On a fresh copy, run `sh build.sh` once (it needs internet). For a thumbdrive, see [where to build](#thumbdrives) first. Then:
+Put the folder where you want to keep it, on the computer's own disk (see [where to keep it](#where-to-keep-it)). Then, in a terminal in the folder:
 
 ```sh
 sh run.sh
 ```
+
+On Windows, double-click `run.bat` instead: see [Windows](#windows).
+
+The first time, it asks what to build the folder for, and says how much each choice downloads:
+
+1. **The default systems**, so the folder runs on Linux x86_64, macOS Apple Silicon and Windows. This is what Enter chooses. On Linux ARM or an Intel Mac, this computer is added.
+2. **This computer only**, the smallest download.
+3. **The default systems and extended support**: Linux ARM and macOS Intel too.
+
+It downloads Python and the packages, checks each download against a checksum kept in the repository, and starts the app, in a minute or so. After an update, it says when the folder needs newer packages and offers to get them. To build it yourself, see [Building](#building).
 
 The app opens in a new window of your default browser (on macOS it may be a tab). Click the printer chip (top right) and enter the printer's IP address. The printer's port is 9100, which is already filled in. From then on the chip says what the printer is doing and what tape it has, such as "Ready · 62 mm black/red" or, in red, "Cover open".
 
@@ -88,32 +99,54 @@ The preview is exactly what prints. If the printer has a tape loaded that the la
 
 **Red too light or uneven?** How dark red prints is a setting on the printer, not in the app. On the QL-820NWB it's under *Menu* → *Settings* → *Print Density (2 colors)* → *Color 2 (Red)*; Brother's Printer Setting Tool has it as *Print Density (Red)*. Raising it to +2 made red print evenly on the printer the app is tested with. Lines across solid red areas are a different problem, which [Brother's FAQ](https://support.brother.com/g/b/faqend.aspx?c=us&lang=en&prod=lpql820nwbeus&ftype3=100182&faqid=faqp00100315_000) fixes by turning or cleaning the roller.
 
-## Thumbdrives
+## Where to keep it
 
-- **Where to build:** on Linux, build on the computer's own disk, then copy the folder to the drive. Linux can't build on a FAT32 or exFAT drive, and `build.sh` says so and stops. On a Mac, building on the drive itself works too.
-- Since 0.7.1, the folder holds no symbolic links, which those drives can't keep. So it can be copied like any other folder, and a Linux build made on a Mac runs on Linux. A folder built before 0.7.1 still has them: run `sh build.sh` again, naming each system it carries, before copying it.
-- Start the app with `sh run.sh` rather than `./run.sh`, since FAT32 and exFAT don't keep the executable flag.
-- If the drive doesn't allow running programs, the Python runtime (about 105 MB) is copied once to `~/.cache/oh-brother/`. Your settings and templates stay on the drive.
-- One folder can carry several systems: name each when building, such as `sh build.sh linux-x86_64 windows-x86_64`.
+The folder is the whole app, and everything it writes stays inside it: your templates and settings in `data`, and Python and the packages in `runtime` and `vendor`. Nothing is installed anywhere else, so deleting the folder removes it all.
+
+- Keep it on the computer's own disk, in your home folder or Documents, for example. Not in a folder only an administrator can write to, such as Program Files on Windows: the app saves your templates and settings in its own folder.
+- It runs where it is, not from a thumbdrive or another drive that won't run programs; `run.sh` and `run.bat` say so if Python doesn't start. A thumbdrive is fine for carrying it: copy the folder onto the drive, then onto the other computer.
+- One folder can carry several systems, and then runs on each without building again. The first and third choices on the first run do that. On a computer the folder doesn't carry, `sh run.sh` offers to build it there.
+- `sh run.sh` works even when the folder has lost its executable flags, as copies through a thumbdrive or a zip may.
+- Up to 0.7, `run.sh` copied its Python to `~/.cache/oh-brother` when the drive wouldn't run programs. That copy isn't used any more, and can be deleted.
+
+## Building
+
+`sh run.sh` builds the folder on its first run. To build it yourself, or for other systems, run `sh build.sh` (`build.bat` on Windows) in the folder:
+
+| Command | Builds the folder for |
+|---|---|
+| `sh build.sh` | The default systems: Linux x86_64, macOS Apple Silicon and Windows, and this computer if it's another |
+| `sh build.sh --here` | This computer only |
+| `sh build.sh --all` | The default systems and extended support: Linux ARM and macOS Intel too |
+| `sh build.sh --os NAME,NAME` | The systems named: `linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64` |
+
+- What's already up to date is skipped, so a build that stopped finishes where it left off, and one that failed leaves the last working build in place.
+- Every download is checked against a checksum kept in the repository, and one that doesn't match stops the build.
+- The build needs internet. To prepare a folder for a computer without it, build it with `--os` naming that computer's system, then copy it over.
+- It writes only inside the folder: its working files go in `runtime/work`, and are removed when it ends.
 
 ## Windows
 
-Windows 10 or 11 on x86_64. Windows 11 on ARM should run it through its x64 emulation, untested. The tests run on Windows on every change, but it hasn't been tried with a printer yet.
+Windows 10 or 11 on x86_64. Windows 11 on ARM should run it through its x64 emulation, untested. The tests and the build run on Windows on every change, but it hasn't been tried with a printer yet, and neither has the first run.
 
-1. On Linux or macOS, add Windows to the folder: `sh build.sh windows-x86_64`.
-2. Copy the folder to a thumbdrive, or to the PC, for example into Documents. Not into Program Files: the app keeps your templates and settings in its own `data` folder.
-3. Double-click `run.bat`. A Command Prompt window opens and stays while the app runs, and the editor opens in your default browser.
+1. Put the folder on the PC, for example in Documents. Not in Program Files: the app keeps your templates and settings in its own `data` folder, and only an administrator can write there.
+2. Double-click `run.bat`. The first time, it asks what to build the folder for, as on Linux and macOS, and builds it with Windows' own curl and tar, which come with Windows 10 from version 1803 on.
+3. A Command Prompt window stays open while the app runs, and the editor opens in your default browser.
 
 - The app stops by itself about 10 seconds after you close its browser window, and the Command Prompt window closes with it. Ctrl+C in that window stops it too; Windows may then ask "Terminate batch job (Y/N)?", and either answer closes it.
 - Options go after the name, in a Command Prompt: `run.bat --lan`. With `--lan`, Windows Firewall may ask whether Python may accept connections: allow it on private networks only.
-- If Windows won't run programs from the thumbdrive, `run.bat` says so: copy the folder to the PC and start it there. It doesn't copy its Python elsewhere to get round that, as on Linux, since on Windows that's usually a rule set by whoever looks after the PC.
+- If Windows doesn't start the app's Python, `run.bat` says so. Windows, or antivirus software, can be set not to run programs from some places, such as a thumbdrive or a network drive: copy the folder to the PC and start it there.
+- Not tried yet: Windows marks files downloaded with a browser, and may ask before running `run.bat` from a folder unzipped from such a download.
 
 ## Updating
 
-Your templates and settings are in the `data` folder; everything else is the app. Stop the app first.
+Your templates and settings are in the `data` folder. Everything else is the app, which an update replaces without touching `data`. Stop the app first, then:
 
-- **A folder you got with git:** run `git pull`, then `sh build.sh` again, naming each system the folder carries, such as `sh build.sh linux-x86_64 windows-x86_64`.
-- **A folder you downloaded:** download the new version's source code from its page on GitHub and unpack it. Move your `data` folder into it, then run `sh build.sh` in it, naming each system as above. Keep the old folder until the new one works.
+- **A folder you got with git:** run `git pull`, then `sh run.sh`. It offers to get the newer packages the new version needs, for each system the folder carries.
+- **A folder you downloaded:** download the new version's source code from its page on GitHub and unpack it. Move your `data` folder into it, then start it with `sh run.sh` (or `run.bat`), which builds it as on a first run. Keep the old folder until the new one works, then delete it.
+- **Or copy the new version over the old folder.** `data` isn't in the download, so it stays as it is, and so do `runtime` and `vendor`, which `sh run.sh` then updates. Files the new version no longer has stay behind; they do no harm.
+  - On Windows, copying the new folder onto the old one merges the two, and asks before replacing files.
+  - On a Mac, don't drag the new folder onto the old one in Finder: its default, *Replace*, deletes the old folder, `data` included. Open the new folder, select everything in it, and drag that into the old folder, choosing *Replace*. That replaces the app's own files and folders, and leaves `data`, `runtime` and `vendor` alone.
 
 See the [changelog](CHANGELOG.md) for what changed.
 

@@ -1,4 +1,4 @@
-"""Builds Oh-Brother's portable folder.
+"""Builds Oh-Brother's folder.
 
 Started by build.sh or build.bat, which find a Python to run it with: this
 computer's runtime in the folder when it's current, or a temporary one they
@@ -13,11 +13,13 @@ and once for all of them:
     vendor/common      the pure-Python packages (requirements.txt)
 
 Each of these is a step. A step whose folder is up to date, by the STAMP file
-in it, is skipped. Otherwise it's made in a temporary folder on this
-computer's own disk, then copied into the folder as <name>.new and put in
-place of the old one. So a build that stops keeps the steps it finished and
-leaves nothing half-made, and the folder can be on a thumbdrive that can't
-hold symbolic links or run programs.
+in it, is skipped. Otherwise it's made beside the folder it replaces, as
+<name>.new, and put in its place once it's whole. So a build that stops keeps
+the steps it finished and leaves nothing half-made.
+
+Everything it writes is inside the folder. Its working files, downloads and
+pip's among them, go in runtime/work and are removed when it ends. data/,
+which holds the user's templates and settings, is never touched.
 
 Standard library only: it runs before any package is installed.
 """
@@ -30,7 +32,6 @@ import stat
 import subprocess
 import sys
 import tarfile
-import tempfile
 import textwrap
 import time
 
@@ -56,7 +57,11 @@ SYSTEMS = {
     "windows-x86_64": ("Windows", ["win_amd64"], "python/python.exe"),
 }
 NAMES = list(SYSTEMS)
+
+# The default systems, which a plain build makes. The others have extended
+# support: built and tested in CI, and added with --all.
 DEFAULT = ["linux-x86_64", "macos-arm64", "windows-x86_64"]
+EXTENDED = [n for n in NAMES if n not in DEFAULT]
 
 # Raise when what the build puts in vendor/ changes in a way the requirements
 # files don't show, so that folders built before are built again.
@@ -118,11 +123,17 @@ def say(*paragraph):
     sys.stdout.flush()
 
 
-def _wrapped(text):
+def _wrapped(text, indent=""):
     lines = textwrap.wrap(text.strip(), WIDTH, break_on_hyphens=False,
-                          break_long_words=False)
+                          break_long_words=False, initial_indent=indent,
+                          subsequent_indent=indent)
     for line in lines:
         print(line.replace("\0", " "))
+
+
+def listed(items):
+    """Items, indented, with commas between, wrapped between items only."""
+    _wrapped(", ".join(s.replace(" ", "\0") for s in items), indent="  ")
 
 
 class Line:
@@ -173,7 +184,8 @@ class Failed(Exception):
 
 
 def kept(n, half_made=True):
-    """What's kept when step n + 1 fails."""
+    """What's kept when step n + 1 fails. half_made=False when the step
+    hadn't started on the folder."""
     left = "nothing half-made was left." if half_made else ""
     if n == 0:
         return left.capitalize()
@@ -216,30 +228,41 @@ def remove(path):
     shutil.rmtree(path, onexc=writable_then_retry)
 
 
-def copy_tree(src, dst, line):
-    """Copy plain files and folders, with progress on the step's line.
-    Symbolic links are never copied: FAT32 and exFAT drives can't hold them."""
-    files, total = [], 0
-    for folder, dirs, names in os.walk(src):
-        dirs.sort()
-        rel = os.path.relpath(folder, src)
-        os.makedirs(os.path.join(dst, rel), exist_ok=True)
-        for name in sorted(names):
-            path = os.path.join(folder, name)
-            if os.path.islink(path):
-                continue
-            size = os.path.getsize(path)
-            files.append((path, os.path.join(dst, rel, name), size))
-            total += size
-    copied = 0
-    for path, to, size in files:
-        shutil.copyfile(path, to)
-        try:
-            shutil.copymode(path, to)
-        except OSError:
-            pass   # FAT drives on Linux refuse permission changes, and need none
-        copied += size
-        line.status(f"copying {mb(copied)} of {mb(total)} MB", every_second=True)
+# --- What's up to date -------------------------------------------------------
+
+def package_files(folder):
+    """The requirements files a folder in vendor/ is built from."""
+    if folder == "common":
+        return ("requirements.txt", "requirements-build.txt")
+    return ("requirements-binary.txt",)
+
+
+def vendor_stamp(folder):
+    """What vendor/<folder>/STAMP says: what it was built from."""
+    lines = [f"vendor {VENDOR_FORMAT}, Python {PY_MINOR}"]
+    lines += [f"{name} {hashlib.sha256(read(name).encode()).hexdigest()}"
+              for name in package_files(folder)]
+    return "\n".join(lines)
+
+
+def runtime_current(name):
+    runtime = os.path.join(ROOT, "runtime", name)
+    return (read_stamp(runtime) == read_runtimes()[1]
+            and os.path.isfile(os.path.join(runtime, SYSTEMS[name][2])))
+
+
+def packages_current(folder, newest_counts=True):
+    """Packages from a build with --newest count as current: they were asked
+    for, and a plain build puts the pinned ones back. That's why the build's
+    own steps don't count them."""
+    stamp = read_stamp(os.path.join(ROOT, "vendor", folder))
+    return stamp == vendor_stamp(folder) or (newest_counts and stamp == "newest")
+
+
+def is_current(name):
+    """Whether a system's part of the folder is up to date: its Python, its
+    packages and the shared ones."""
+    return runtime_current(name) and packages_current("common") and packages_current(name)
 
 
 # --- The build ---------------------------------------------------------------
@@ -248,17 +271,24 @@ class Build:
     def __init__(self, opts, host):
         self.opts = opts
         self.host = host
-        self.tmp = tempfile.mkdtemp(prefix="oh-brother-build-")
+        # Downloads, pip's log and pip's own temporary files. In the folder,
+        # so a build stopped outright leaves nothing elsewhere; the next one
+        # clears what it left.
+        self.work = os.path.join(ROOT, "runtime", "work", "build")
+        remove(self.work)
+        os.makedirs(self.work)
         self.making = set()   # <name>.new folders, removed if the build stops
         self.url, self.stamp, self.archives = read_runtimes()
 
-    # Putting a finished part in place
+    # Making a part beside the one it replaces, then putting it in place
 
-    def put_in_place(self, made, dest, stamp, line):
+    def begin(self, dest):
         new = dest + ".new"
         remove(new)
         self.making.add(new)
-        copy_tree(made, new, line)
+        return new
+
+    def put_in_place(self, new, dest, stamp):
         with open(os.path.join(new, "STAMP"), "w", encoding="utf-8") as f:
             f.write(stamp + "\n")
         remove(dest)
@@ -276,26 +306,30 @@ class Build:
     def tidy(self):
         for new in self.making:
             remove(new)
-        remove(self.tmp)
+        remove(self.work)
+        try:
+            # runtime/work too, unless the starter's Python is still in it:
+            # the starter removes that
+            os.rmdir(os.path.dirname(self.work))
+        except OSError:
+            pass
 
     # Python
 
     def runtime(self, name, line):
         dest = os.path.join(ROOT, "runtime", name)
-        if (read_stamp(dest) == self.stamp
-                and os.path.isfile(os.path.join(dest, SYSTEMS[name][2]))):
+        if runtime_current(name):
             return None
         archive_name, expected = self.archives[name]
-        work = os.path.join(self.tmp, "runtime-" + name)
-        os.makedirs(work)
         if name == self.host and self.opts.host_archive:
             archive = self.opts.host_archive
             how = "copied in"
         else:
-            archive = os.path.join(work, archive_name)
+            os.makedirs(os.path.join(self.work, name), exist_ok=True)
+            archive = os.path.join(self.work, name, archive_name)
             self.download(f"{self.url}/{archive_name}", archive, line, label(name))
             how = f"downloaded {mb(os.path.getsize(archive))} MB"
-        line.status("checking, unpacking")
+        line.status("checking")
         received = sha256_of(archive)
         if received != expected:
             raise Failed(lambda n: say(
@@ -307,9 +341,10 @@ class Build:
                 kept(n, half_made=False),
                 "Try again later. If it happens again, please report it at",
                 f"  {issues_page()}"))
-        unpacked = os.path.join(work, "unpacked")
-        unpack(archive, unpacked)
-        self.put_in_place(unpacked, dest, self.stamp, line)
+        line.status("unpacking")
+        new = self.begin(dest)
+        unpack(archive, new)
+        self.put_in_place(new, dest, self.stamp)
         return how
 
     def download(self, url, path, line, what):
@@ -363,33 +398,31 @@ class Build:
 
     def shared_packages(self, line):
         dest = os.path.join(ROOT, "vendor", "common")
-        stamp = vendor_stamp("requirements.txt", "requirements-build.txt")
-        if not self.opts.newest and read_stamp(dest) == stamp:
+        if not self.opts.newest and packages_current("common", newest_counts=False):
             return None
-        made = os.path.join(self.tmp, "common")
-        self.pip(["--target", made, "-r", self.requirements("requirements.txt")],
+        new = self.begin(dest)
+        self.pip(["--target", new, "-r", self.requirements("requirements.txt")],
                  line, "the shared packages")
         # Scripts, and anything else that isn't the packages themselves
         for extra in ("bin", "docs", "tests", "__pycache__"):
-            remove(os.path.join(made, extra))
-        count = len(installed(made))
-        self.put_in_place(made, dest, "newest" if self.opts.newest else stamp, line)
+            remove(os.path.join(new, extra))
+        count = len(installed(new))
+        self.put_in_place(new, dest, "newest" if self.opts.newest else vendor_stamp("common"))
         return f"installed {count} packages"
 
     def system_packages(self, name, line):
         dest = os.path.join(ROOT, "vendor", name)
-        stamp = vendor_stamp("requirements-binary.txt")
-        if not self.opts.newest and read_stamp(dest) == stamp:
+        if not self.opts.newest and packages_current(name, newest_counts=False):
             return None
-        made = os.path.join(self.tmp, "vendor-" + name)
-        args = ["--target", made, "--only-binary=:all:", "--implementation", "cp",
+        new = self.begin(dest)
+        args = ["--target", new, "--only-binary=:all:", "--implementation", "cp",
                 "--python-version", PY_MINOR]
         for tag in SYSTEMS[name][1]:
             args += ["--platform", tag]
         args += ["-r", self.requirements("requirements-binary.txt")]
         self.pip(args, line, f"the packages for {label(name)}")
-        names = installed(made)
-        self.put_in_place(made, dest, "newest" if self.opts.newest else stamp, line)
+        names = installed(new)
+        self.put_in_place(new, dest, "newest" if self.opts.newest else vendor_stamp(name))
         return "installed " + ", ".join(names)
 
     def requirements(self, name):
@@ -397,7 +430,7 @@ class Build:
         or checksums."""
         if not self.opts.newest:
             return os.path.join(ROOT, name)
-        path = os.path.join(self.tmp, name)
+        path = os.path.join(self.work, name)
         if not os.path.exists(path):
             lines = [re.sub(r"==.*$", "", s) for s in read(name).splitlines()
                      if not s.strip().startswith("--hash=")]
@@ -407,20 +440,28 @@ class Build:
 
     def pip(self, args, line, what):
         # pip installs only what's listed (--no-deps): each requirements file
-        # lists every package it needs, so nothing arrives unchecked.
+        # lists every package it needs, so nothing arrives unchecked. It keeps
+        # no cache of what it downloads, which would be outside the folder.
         command = [sys.executable, "-m", "pip", "install", "--quiet",
-                   "--disable-pip-version-check", "--no-input", "--no-deps"]
+                   "--disable-pip-version-check", "--no-input", "--no-deps",
+                   "--no-cache-dir"]
         if not self.opts.newest:
             # --require-hashes refuses a package with no checksum listed;
             # --build-constraint does the same for what pip fetches to build
             # a package that comes as source only (packbits).
             command += ["--require-hashes", "--build-constraint",
                         os.path.join(ROOT, "requirements-build.txt")]
+        # pip's temporary files, such as packbits being built, go in the
+        # build's working folder too. To build packbits, pip starts another
+        # pip, for setuptools, which gets no options from this one: it takes
+        # PIP_NO_CACHE_DIR, as both do.
+        env = dict(os.environ, TMPDIR=self.work, TEMP=self.work, TMP=self.work,
+                   PIP_NO_CACHE_DIR="1")
         line.status("installing")
-        log = os.path.join(self.tmp, "pip.log")
+        log = os.path.join(self.work, "pip.log")
         with open(log, "w") as out:
             result = subprocess.run(command + args, stdin=subprocess.DEVNULL,
-                                    stdout=out, stderr=subprocess.STDOUT)
+                                    stdout=out, stderr=subprocess.STDOUT, env=env)
         if result.returncode:
             with open(log, errors="replace") as f:
                 last = [s for s in f.read().splitlines() if s.strip()][-8:]
@@ -429,18 +470,20 @@ class Build:
             raise Failed(lambda n: say(
                 f"pip couldn't install {what}. Its last lines:",
                 *["  " + s for s in last],
-                kept(n, half_made=False),
+                kept(n),
                 "If you've changed a requirements file, see \"Changing a package\""
                 " in docs/development.md. Otherwise, try again later."))
 
 
 def unpack(archive, into):
-    """Unpack a runtime without its symbolic links, which FAT32 and exFAT
-    drives can't hold. The app uses none of them: about a thousand other
-    names for terminal descriptions, and a few in bin/ and lib/ for the files
-    beside them. python3 is one, so python3.13, the program it names, takes
-    that name instead. Python finds its library from where it is, not from
-    its name. Windows' runtime has no links, and keeps python.exe."""
+    """Unpack a runtime without its symbolic links, so the folder can be
+    copied anywhere. A FAT32 or exFAT thumbdrive, used to carry it, can't
+    hold them, and macOS writes them there in a form only it reads. The app
+    uses none of them: about a thousand other names for terminal
+    descriptions, and a few in bin/ and lib/ for the files beside them.
+    python3 is one, so python3.13, the program it names, takes that name
+    instead. Python finds its library from where it is, not from its name.
+    Windows' runtime has no links, and keeps python.exe."""
 
     def keep(member, path):
         if member.issym():
@@ -475,13 +518,6 @@ def installed(folder):
         key = n.lower().replace("_", "-")
         return order.index(key) if key in order else len(order)
     return sorted(names, key=place)
-
-
-def vendor_stamp(*files):
-    """What vendor/<name>/STAMP says: what it was built from."""
-    lines = [f"vendor {VENDOR_FORMAT}, Python {PY_MINOR}"]
-    lines += [f"{name} {hashlib.sha256(read(name).encode()).hexdigest()}" for name in files]
-    return "\n".join(lines)
 
 
 def content_length(headers):
@@ -545,17 +581,22 @@ def this_system():
 
 # --- Options -----------------------------------------------------------------
 
-USAGE = f"""\
-Builds Oh-Brother's folder: Python and the packages, for each system.
-
-  {STARTER}                 Linux x86_64, macOS Apple Silicon and Windows
-  {STARTER} --here          this computer only
-  {STARTER} --all           all five systems
-  {STARTER} --os NAME,NAME  the systems you name, with commas between
-  {STARTER} --newest        the newest packages, not the pinned ones
-
-Names: {' '.join(NAMES)}
-What's up to date is skipped. See README.md for more."""
+def usage():
+    rows = [("", "the default systems: Linux x86_64,", "macOS Apple Silicon and Windows"),
+            ("--here", "this computer only"),
+            ("--all", "the default systems and extended support", "(Linux ARM and macOS Intel)"),
+            ("--os NAME,NAME", "the systems named, with commas between"),
+            ("--newest", "the newest packages, not the pinned ones")]
+    width = len(f"  {STARTER} --os NAME,NAME  ")
+    lines = ["Builds Oh-Brother's folder: Python and the packages, for each system.", ""]
+    for option, *words in rows:
+        lines.append(f"  {STARTER} {option}".rstrip().ljust(width) + words[0])
+        lines += [" " * width + w for w in words[1:]]
+    lines += ["",
+              f"Names: {' '.join(NAMES)}",
+              "On Linux ARM or an Intel Mac, a plain build adds this computer.",
+              "What's up to date is skipped. See README.md for more."]
+    return "\n".join(lines)
 
 
 class Options:
@@ -592,7 +633,7 @@ def parse(argv):
             continue
         typed.append(a)
         if a in ("-h", "--help"):
-            print(USAGE)
+            print(usage())
             sys.exit(0)
         elif a == "--here":
             opts.here = True
@@ -673,7 +714,9 @@ def main(argv):
         chosen = set((opts.named or []) + (opts.bare or []))
         targets = [n for n in NAMES if n in chosen]
     else:
-        targets = DEFAULT
+        # The default systems, and this computer when it has extended
+        # support, so that the folder runs where it's built
+        targets = [n for n in NAMES if n in DEFAULT or n == host]
 
     # What's being built, and for what
     version = app_version()
@@ -683,10 +726,12 @@ def main(argv):
     elif targets == [host]:
         print(f"Building Oh-Brother {version} for this computer only:")
     else:
-        print(f"Building Oh-Brother {version} for:")
+        print(f"Building Oh-Brother {version} for{described(targets, host)}:")
     shown = [label(n) + (" (this computer)" if n == host and targets != [host] else "")
              for n in targets]
-    print("  " + ", ".join(shown) + ("" if host in targets else " (not this computer)"))
+    if host not in targets:
+        shown[-1] += " (not this computer)"
+    listed(shown)
     if opts.bare:
         print(f"  The same as  {STARTER} --os {','.join(targets)}")
     print()
@@ -715,11 +760,7 @@ def main(argv):
             line.finish("stopped", timed=False)
         build.tidy()
         print()
-        finished = (f"Steps 1–{done} are done and kept, and nothing half-made was left."
-                    if done > 1 else
-                    "Step 1 is done and kept, and nothing half-made was left."
-                    if done == 1 else "Nothing half-made was left.")
-        say(f"Stopped with Ctrl+C after {took(time.monotonic() - started)}.", finished,
+        say(f"Stopped with Ctrl+C after {took(time.monotonic() - started)}.", kept(done),
             *run_again("Run {} again to finish: what's done is skipped.",
                        "To finish, run this again. What's done is skipped:"))
         return 130
@@ -738,7 +779,6 @@ def main(argv):
         say(f"The build stopped: {error}.", kept(done))
         return 1
     build.tidy()
-    os.makedirs(os.path.join(ROOT, "data", "templates"), exist_ok=True)
 
     # How it ended. The folder may also carry systems this build left out:
     # those that are up to date count among the ones it runs on, and those
@@ -748,7 +788,7 @@ def main(argv):
     total = took(time.monotonic() - started)
     carried = [n for n in NAMES if n not in targets
                and os.path.isdir(os.path.join(ROOT, "runtime", n))]
-    behind = [n for n in carried if is_behind(n, build)]
+    behind = [n for n in carried if not is_current(n)]
     runs_on = [n for n in NAMES if n in targets or (n in carried and n not in behind)]
     removed = ("The Python that ran the build has been removed."
                if opts.host_archive and host not in targets else "")
@@ -760,10 +800,8 @@ def main(argv):
             " to put the pinned ones back.", removed)
     elif runs_on == [host]:
         others = [n for n in DEFAULT if n != host]
-        everywhere = (STARTER if host in DEFAULT
-                      else f"{STARTER} --os {','.join([host] + others)}")
         say(f"Done in {total}. This folder runs on this computer only: {label(host)}.",
-            f"To take it to other computers, run {cmd(everywhere)} too. It adds",
+            f"To take it to other computers, run {cmd(STARTER)} too. It adds",
             f"{and_list(label(n) for n in others)}.", checked)
     else:
         here = "" if host in runs_on else ", not on this computer"
@@ -780,6 +818,18 @@ def main(argv):
     return 0
 
 
+def described(targets, host):
+    """What a list of systems is called, after "for", if it has a name."""
+    chosen = set(targets)
+    if chosen == set(NAMES):
+        return " the default systems and extended support"
+    if chosen == set(DEFAULT):
+        return " the default systems"
+    if chosen == set(DEFAULT) | {host}:
+        return " the default systems and this computer"
+    return ""
+
+
 def start_line(runs_on):
     if WINDOWS:
         others = [label(n) for n in runs_on if not n.startswith("windows")]
@@ -794,38 +844,18 @@ def check():
     part of the folder current? Prints nothing when it is. When it isn't,
     prints what to update, on one line: the systems as --os takes them, a
     space, then what they're called. That's every system the folder
-    carries, so that it stays whole, as on a thumbdrive used on several
-    computers. Run with the folder's own Python, so the packages' stamps
-    name the Python they'd run on. A build with --newest counts as current:
-    it was asked for, and is put back by a plain build."""
+    carries, so that it stays whole wherever it's taken. Run with the
+    folder's own Python, so the packages' stamps name the Python they'd run
+    on."""
     host = this_system()
     if host is None:
         return 1
-    stamp = read_runtimes()[1]
-    runtime = os.path.join(ROOT, "runtime", host)
-
-    def current(folder, *files):
-        return read_stamp(os.path.join(ROOT, "vendor", folder)) in (
-            vendor_stamp(*files), "newest")
-
-    if (read_stamp(runtime) == stamp
-            and os.path.isfile(os.path.join(runtime, SYSTEMS[host][2]))
-            and current("common", "requirements.txt", "requirements-build.txt")
-            and current(host, "requirements-binary.txt")):
+    if is_current(host):
         return 0
     systems = [n for n in NAMES
                if n == host or os.path.isdir(os.path.join(ROOT, "runtime", n))]
     print(",".join(systems), and_list(label(n) for n in systems))
     return 0
-
-
-def is_behind(name, build):
-    runtime = os.path.join(ROOT, "runtime", name)
-    if not os.path.isdir(runtime):
-        return False
-    return (read_stamp(runtime) != build.stamp
-            or read_stamp(os.path.join(ROOT, "vendor", name))
-            != vendor_stamp("requirements-binary.txt"))
 
 
 if __name__ == "__main__":

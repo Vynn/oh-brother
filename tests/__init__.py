@@ -4,22 +4,21 @@ Like main.py, this sets up sys.path itself, since the tests run under
 python -I: the app folder, then vendor/<platform>, then vendor/common.
 """
 
+import importlib.util
 import os
 import platform
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# The same platform names as run.sh and run.bat
-PLATFORMS = {
-    ("Linux", "x86_64"): "linux-x86_64",
-    ("Linux", "aarch64"): "linux-aarch64",
-    ("Linux", "arm64"): "linux-aarch64",
-    ("Darwin", "arm64"): "macos-arm64",
-    ("Darwin", "x86_64"): "macos-x86_64",
-    ("Windows", "AMD64"): "windows-x86_64",
-}
-PLATFORM = PLATFORMS.get((platform.system(), platform.machine()))
+# The build, tools/build.py, which names this system as the scripts do.
+# Loaded from its file, since tools/ isn't a package.
+_spec = importlib.util.spec_from_file_location(
+    "oh_brother_build", os.path.join(ROOT, "tools", "build.py"))
+BUILD = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(BUILD)
+
+PLATFORM = BUILD.this_system()
 if not PLATFORM:
     raise SystemExit(f"Unsupported system: {platform.system()}-{platform.machine()}")
 

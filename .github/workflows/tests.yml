@@ -99,9 +99,9 @@ jobs:
           for f in app/static/*.mjs tests/editor/*.mjs; do node --check "$f"; done
           node tests/editor/run.mjs
 
-      # The plain build, as a user makes it: Linux x86_64, macOS Apple Silicon
-      # and Windows. Its Python then reads the code below, as the version the
-      # app runs on.
+      # The plain build, as a user makes it: the default systems, Linux
+      # x86_64, macOS Apple Silicon and Windows. Its Python then reads the
+      # code below, as the version the app runs on.
       - name: Build
         run: sh build.sh
 

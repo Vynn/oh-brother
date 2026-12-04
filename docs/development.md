@@ -1,6 +1,6 @@
 # Development
 
-The app is plain Python with a plain HTML, CSS and JavaScript front end. The JavaScript is a handful of modules that the browser loads as they are: there's no front-end build step, and nothing from npm. `build.sh` only fetches the Python runtime and packages.
+The app is plain Python with a plain HTML, CSS and JavaScript front end. The JavaScript is a handful of modules that the browser loads as they are: there's no front-end build step, and nothing from npm. The build only fetches the Python runtime and packages.
 
 ## Layout
 
@@ -8,6 +8,10 @@ The app is plain Python with a plain HTML, CSS and JavaScript front end. The Jav
 |---|---|---|
 | `app/` | Server (`main.py`, `server.py`, `render.py`, `tapes.py`, `fields.py`, `barcodes.py`, `printer.py`, `status.py`, `jobs.py`, `tables.py`, `remote.py`, `updates.py`), web UI (`static/`), fonts | Yes |
 | `requirements*.txt` | The packages and their checksums: the app's, the build tool's and CI's | Yes |
+| `runtime.txt` | The Python runtime: where it's downloaded from, and each system's archive and checksum | Yes |
+| `tools/build.py` | The build, which `build.sh` and `build.bat` start | Yes |
+| `run.sh`, `run.bat` | Start the app, building the folder first when it needs it | Yes |
+| `build.sh`, `build.bat` | Start the build, with a Python they find or download | Yes |
 | `app/static/` | The editor: `index.html`, `style.css`, and its code in `.mjs` modules | Yes |
 | `tests/` | Server-side tests, with reference images and print jobs in `tests/reference/` | Yes |
 | `tests/editor/` | The editor's own tests, and the page and the Node script that run them | Yes |
@@ -18,28 +22,49 @@ The app is plain Python with a plain HTML, CSS and JavaScript front end. The Jav
 | `design/` | Studies for new UI, standalone HTML pages to open in a browser | Yes |
 | `.github/workflows/` | Continuous integration on GitHub Actions | Yes |
 | `runtime/<platform>/` | Standalone Python | No, built |
+| `runtime/work/` | The build's working files, while it runs | No, built |
 | `vendor/common/` | Pure-Python packages, shared by all platforms | No, built |
-| `vendor/<platform>/` | Compiled packages (Pillow) | No, built |
+| `vendor/<platform>/` | Compiled packages (Pillow and MarkupSafe) | No, built |
 | `private/` | Anything with real personal data | No |
+
+Everything the app and the build write stays in the folder, so deleting it removes them. The app writes only in `data/`, or the folder `--data` names. The build writes only in `runtime/` and `vendor/`. Python keeps the code it compiles in `__pycache__` folders beside the code. An update replaces everything but `data/`, which only the app touches; a self-update, if one comes, has to do the same.
 
 ## Build and run
 
 ```sh
-sh build.sh
 sh run.sh
 ```
 
-`build.sh` with no arguments builds for the current machine. Name platforms to add more: `linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64`. The runtime is pinned in `build.sh`. The packages are listed in `requirements.txt` (pure Python) and `requirements-binary.txt` (compiled), at exact versions with their dependencies, so every build of a commit gets the same app.
+On a fresh copy, `run.sh` (or `run.bat`) offers to build the folder before it starts the app, and later to update it when this version needs newer packages. `sh build.sh` builds without starting the app: the README's [Building](../README.md#building) section has its options. The runtime is pinned in `runtime.txt`. The packages are listed in `requirements.txt` (pure Python) and `requirements-binary.txt` (compiled), at exact versions with their dependencies, so every build of a commit gets the same app.
 
 Everything the build downloads is checked against a SHA-256 kept in the repository, and a download that doesn't match stops the build:
 
-- **The runtime.** `build.sh` holds the checksum of each platform's archive, taken from the `SHA256SUMS` file of the python-build-standalone release. The archive is downloaded whole and checked before any of it is unpacked.
-- **The packages.** Each line of the requirements files carries the checksum of the file PyPI serves for it, and pip runs with `--require-hashes`, which also refuses a package that has none. Pillow and MarkupSafe are compiled, so they have one checksum for each platform.
+- **The runtime.** `runtime.txt` holds the checksum of each system's archive, taken from the `SHA256SUMS` file of the python-build-standalone release. The archive is downloaded whole and checked before any of it is unpacked.
+- **The packages.** Each line of the requirements files carries the checksum of the file PyPI serves for it, and pip runs with `--require-hashes`, which also refuses a package that has none. Pillow and MarkupSafe are compiled, so they have one checksum for each system.
 - **The build tool.** packbits comes as source only, so pip builds it, and fetches setuptools to do that. `requirements-build.txt` pins and checks that as well (pip's `--build-constraint`).
 
-Each folder is built beside the one it replaces (`vendor/common.new`) and swapped in once it's complete. A build that fails, or runs without a network, leaves the last working build in place. One that fails or is stopped with Ctrl+C also removes the folder it was making.
+### How the build works
 
-### Thumbdrives and symbolic links
+`build.sh` and `build.bat` are starters. They find a Python to run `tools/build.py` with: this computer's runtime in the folder, when its `STAMP` matches `runtime.txt` and it runs. Otherwise they download this system's archive into `runtime/work/starter`, check its SHA-256, unpack it, and run the build with it, passing the archive on (`--host-archive`) so that it isn't downloaded twice. They remove `runtime/work` when the build ends, and clear one left by a build that was stopped outright. `build.bat` uses Windows' own `curl.exe`, `tar.exe` and `certutil` from `System32`, rather than others that may be on PATH.
+
+`build.py` uses only Python's standard library, since it runs before any package is installed. Each system it builds has two steps, Python in `runtime/<system>` and the compiled packages in `vendor/<system>`, and the shared packages in `vendor/common` are one more. A step is made beside the folder it replaces, as `<name>.new`, and renamed into place once it's whole, with a `STAMP` saying what it was built from:
+
+- `runtime/<system>/STAMP`: the `stamp` line of `runtime.txt`.
+- `vendor/<folder>/STAMP`: `vendor 1, Python 3.13`, then the SHA-256 of each requirements file it was built from, or `newest` after `--newest`. The number is `VENDOR_FORMAT` in `build.py`, raised when what the build puts in `vendor/` changes in a way the requirements files don't show.
+
+A step whose `STAMP` is current is skipped, so a build that stops finishes where it left off. A build that fails, or runs without a network, leaves the last working build in place, and one that fails or is stopped with Ctrl+C removes the `.new` folder it was making.
+
+Nothing is written outside the folder. The build's working files, downloads, pip's log and pip's own temporary files, go in `runtime/work/build`. pip runs with `--no-cache-dir`, and with `PIP_NO_CACHE_DIR` set for the second pip it starts to fetch setuptools when it builds packbits, which doesn't get the first one's options. A test builds with home, cache and temporary folders pointed at one that has to stay empty. On Linux, a real build of the shared packages, packbits included, left such a folder empty too; before `PIP_NO_CACHE_DIR` was set, the second pip had written its cache there.
+
+`run.sh`, `run.bat` and the starters pass the build three things that aren't in `--help`:
+
+- `--host-archive PATH`: the Python archive the starter downloaded.
+- `--check`: whether this computer's part of the folder is current, which `run.sh` and `run.bat` ask before starting the app. It prints nothing when it is. Otherwise it prints every system the folder carries, as `--os` takes them, then their names, and the launcher offers to update them all. Packages from `--newest` count as current there, since they were asked for.
+- `OH_BROTHER_FROM_RUN`, set in the environment by `run.sh` and `run.bat` when they build. The build then leaves out how to start the app, which they go on to do, and says to run the launcher again after a failure.
+
+When this computer's Python doesn't start, `run.sh` and `run.bat` say so and suggest copying the folder to the computer's disk: the drive may not allow running programs, and on Windows a policy or antivirus software may block it. Up to 0.7, `run.sh` copied the runtime to `~/.cache/oh-brother/` on Linux to get round that. From 0.8 everything stays in the folder instead.
+
+### Symbolic links
 
 python-build-standalone's archives for Linux and macOS hold about a thousand symbolic links: `bin/python3` and a few other names in `bin/` and `lib/`, and alternative names for terminal descriptions in `share/terminfo`. FAT32 and exFAT drives can't hold links:
 
@@ -48,41 +73,37 @@ python-build-standalone's archives for Linux and macOS hold about a thousand sym
 
 Both were seen on 2026-11-29, with a FAT drive formatted and built on a Mac with Apple Silicon, then plugged into Linux.
 
-So once a runtime is unpacked, `build.sh` removes every link in it and renames `python3.13` to `python3`, the name `run.sh` and `test.sh` start. Python finds its library from where the program is, not from its name. The app uses none of the other names. The scripts `idle3.13`, `pydoc3.13`, `python3.13-config` and pip's own `pip` start `python3.13`, so they no longer work. Nothing here uses them: the build runs pip as `python3 -m pip`. The runtime's `STAMP` ends in `-nolinks`, so a runtime unpacked before 0.7.1 is unpacked again on the next build, and `run.sh` makes its copy in `~/.cache` again.
-
-Before downloading anything, `build.sh` checks that it can make a symbolic link in the folder. Once the host's runtime is in place, it checks that Python runs there. Where either fails, it stops with a message saying to build on the computer and copy the folder over. On Linux, a FAT32 or exFAT drive fails the first check. On a Mac it passes, since macOS makes its own kind of link. Git Bash on Windows skips the check, since the Windows runtime has no links.
+So the build unpacks each runtime without its links, and renames `python3.13` to `python3`, the name `run.sh` and `test.sh` start. Python finds its library from where the program is, not from its name. The app uses none of the other names. The scripts `idle3.13`, `pydoc3.13`, `python3.13-config` and pip's own `pip` start `python3.13`, so they no longer work. Nothing here uses them: the build runs pip as `python3 -m pip`. The runtime's `STAMP` ends in `-nolinks`, so a runtime unpacked before 0.7.1 is unpacked again on the next build. The folder no longer runs from such a drive, but one may still carry it between computers, so the runtime stays without links.
 
 How far this is tried:
 
-- On Linux, a rebuilt runtime passes the tests, and `run.sh` starts from its copy in `~/.cache`.
-- A build stopped while downloading and while installing packages left nothing half-made.
-- On a FAT drive formatted on a Mac, on 2026-12-02:
-  - Built on the drive on a Mac with Apple Silicon, for macOS and Linux, it ran and printed on both.
-  - On Linux, `sh build.sh` on the drive stopped at once with the message.
-  - Built on Linux's own disk and copied to the drive, it ran and printed from it.
-- exFAT hasn't been tried.
+- With 0.7.1, on a FAT drive formatted on a Mac, on 2026-12-02: built on the drive on a Mac with Apple Silicon, for macOS and Linux, it ran and printed on both. Built on Linux's own disk and copied to the drive, it ran and printed from it.
+- With 0.8, on Linux x86_64, on 2026-12-04: a fresh copy built for all five systems by `run.sh`'s first run started the app. The tests check that this system's runtime holds no links. Carrying a 0.8 folder on a thumbdrive hasn't been tried.
 
 ### Windows
 
 `run.bat` is the Windows launcher. It runs `runtime\windows-x86_64\python\python.exe` with the same options as `run.sh`. The Windows runtime keeps `python.exe` at the top of its folder, beside the DLLs it needs, Microsoft's C runtime (`vcruntime140.dll`) among them, so nothing is installed on the PC.
 
-- The Windows folder is built on Linux or macOS: `sh build.sh windows-x86_64` downloads the Windows runtime and Pillow's Windows wheel beside the others. `build.sh` and `test.sh` also run on Windows itself in Git Bash, which is how CI builds and tests it.
-- MarkupSafe's compiled speed-up in `vendor/common` is the one for the machine that built it. Elsewhere MarkupSafe uses its plain Python code, which is slower and gives the same output.
-- A build on Windows also installs colorama, which qrcode asks for there, for its command-line tool. The app doesn't need it: qrcode's library doesn't import it, and Werkzeug uses it only if it's there. So a Windows folder built on Linux or macOS goes without it.
-- `.gitattributes` keeps LF line endings in every text file on Windows, where git is often set to change them and the shell scripts then fail in Git Bash. It gives `run.bat` the CRLF endings the Command Prompt needs.
-- When a drive won't run programs, `run.sh` copies the runtime to `~/.cache/oh-brother/`, since on Linux that comes from how the drive was mounted. `run.bat` doesn't: on Windows it's usually a policy set by whoever looks after the PC, so it says to copy the folder to the PC instead.
+- Windows builds for itself with `build.bat`, on `run.bat`'s first run or from a Command Prompt, and CI builds with it. Linux and macOS can add Windows to a folder too: a plain build includes it. `build.sh` and `test.sh` also run on Windows in Git Bash, which is how CI runs the tests.
+- qrcode asks for colorama on Windows, for its command-line tool. The app doesn't need it: qrcode's library doesn't import it, and Werkzeug uses it only if it's there. pip installs only what the requirements files list (`--no-deps`), so it isn't installed.
+- `.gitattributes` keeps LF line endings in every text file on Windows, where git is often set to change them and the shell scripts then fail in Git Bash. It gives `run.bat` and `build.bat` the CRLF endings the Command Prompt needs.
+- When Python doesn't start, `run.bat` doesn't work around it: on Windows that's usually a rule set by whoever looks after the PC. It says to copy the folder to the PC.
+- `run.bat`'s questions use `set /p`, which can't tell Enter from no input. With its input from a file, it builds the default systems, or updates.
 - The editor's files are sent with types fixed in `server.FILE_TYPES`, not ones taken from the machine. Python reads file types from the system, and on Windows that's the registry, which on GitHub's Windows runner says `.mjs` is plain text. A browser won't run a module sent that way, so the editor wouldn't start.
 - On Windows, `main.py` doesn't set `SO_REUSEADDR` when looking for a free port, since there it would let the app share a port another program is using.
 - Windows 11 on ARM runs x64 programs through [emulation](https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation), so it should run the x86_64 folder. That's untested, and there's no ARM runtime.
+- How far it's tried: CI builds with `build.bat --here` and runs the tests, which start `run.bat` on a built folder. `run.bat`'s first-run question and a build from it haven't been tried on Windows.
 
 ### Changing a package
 
 1. Change its version in the requirements file and delete its `--hash` lines.
-2. Run `sh build.sh linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64`. pip stops and prints the line it wants, with the checksum of the file it downloaded. For Pillow it stops once for each platform; for MarkupSafe it prints only this machine's file, and the other four are on its PyPI page.
+2. Run `sh build.sh --all`. pip stops and prints the line it wants, with the checksum of the file it downloaded. Add it and run again: the build stops at each step that's missing one, so for Pillow and MarkupSafe once for each system.
 3. Compare each checksum with the SHA-256 that PyPI lists for that file on the package's *Download files* page, then add it.
 4. Rebuild, run the tests, and update the table under [Third-party code](#third-party-code).
 
-For a new runtime, change `PBS_TAG` and `PY_VER` in `build.sh` and copy the five checksums from the release's `SHA256SUMS` file.
+For a new runtime, change `runtime.txt` as its comments say: the url, the stamp, and the five archive names and checksums, copied from the release's `SHA256SUMS` file.
+
+**Download sizes.** On first run, `run.sh` and `run.bat` say how much each choice downloads and takes up, from numbers typed into them. After a new runtime or a new Pillow, build a fresh copy with `sh build.sh --all`. Add up the archive sizes it prints and the wheel sizes on PyPI, check what the folder takes up with `du -sh runtime vendor`, and update both files.
 
 `sh build.sh --newest` installs the newest version of every package instead, with no checksums, as the monthly check does. It replaces the pinned build in `vendor/`, so run `sh build.sh` again afterwards.
 
@@ -108,7 +129,7 @@ They cover the server side, against a temporary data folder:
 - **The API:** requests from other sites, the headers every response carries, errors, templates, the editor's page and files, and the stream that counts open pages. Also settings and templates that can't be used, damaged files, and a save that fails partway.
 - **New versions:** reading GitHub's list of releases from a stand-in on this machine: which release counts as newer, the request sent, answers that can't be used (GitHub's limit, errors, not JSON, too large, too slow), once a day, and that nothing is asked before the user says yes. GitHub itself is never asked: `tests/__init__.py` points the check at a port on this machine that nothing listens on, for any test that might set one off.
 - **The launcher:** its port and browser helpers, and `run.sh` itself, started on a free port, asked for `/api/meta`, and stopped with Ctrl+C. On Windows it's `run.bat`, which is stopped outright, since Windows can't send Ctrl+C to one program without the tests that started it; the printer checklist covers Ctrl+C there.
-- **The build:** this system's runtime holds no symbolic links, and `python/bin/python3` is the program itself, not a second copy of it.
+- **The build:** `tools/build.py` in a temporary folder, with a stand-in for the download site on this machine: each step, what's skipped, how each way a build can end is told, the options and the words. A whole build in which pip installs two small packages the test makes, served by the stand-in, with home, cache and temporary folders pointed at one that has to stay empty, and `data` left as it was. The starters, with options that stop before anything is downloaded. That this system's runtime holds no symbolic links, and `python/bin/python3` is the program itself, not a second copy of it. And that every script's list of systems agrees with the build's.
 
 After an intended change to what's drawn or printed, rewrite the reference files, then look at the new images before committing them:
 
@@ -148,9 +169,9 @@ What only a real printer can show is in the [printer checklist](printer-checklis
 
 ## Continuous integration
 
-GitHub Actions builds the portable folder from scratch and runs the tests on Linux x86_64, Linux ARM, macOS on Apple Silicon, macOS on Intel and Windows x86_64. On Windows the same scripts run in the runner's Git Bash. `tests.yml` runs on every push to `main`, every version tag and every pull request, and can be started by hand from the repository's Actions tab. Each platform runs to the end even when another fails. When output differs from a reference, the differing images or print jobs are attached to the run.
+GitHub Actions builds the portable folder from scratch and runs the tests on Linux x86_64, Linux ARM, macOS on Apple Silicon, macOS on Intel and Windows x86_64. Each runner builds for itself only (`--here`), Windows with `build.bat` from the Command Prompt, and the tests run in the runner's Git Bash there. `tests.yml` runs on every push to `main`, every version tag and every pull request, and can be started by hand from the repository's Actions tab. Each platform runs to the end even when another fails. When output differs from a reference, the differing images or print jobs are attached to the run.
 
-A second job, *Lint and editor tests*, runs the [editor's tests](#the-editors-tests) under Node and looks for mistakes that tests wouldn't run into. `shellcheck` reads the three shell scripts (`run.bat` has no such checker; the Windows job starts it), `node --check` reads each of the editor's files as a browser would, and `pyflakes` reads the Python for names that are never defined and imports left behind. shellcheck and Node come with GitHub's runner. pyflakes is pinned and checked in `requirements-lint.txt`, and is installed outside the app's folders.
+A second job, *Lint and editor tests*, runs the [editor's tests](#the-editors-tests) under Node and looks for mistakes that tests wouldn't run into. `shellcheck` reads the three shell scripts (`run.bat` and `build.bat` have no such checker; the Windows job runs both), `node --check` reads each of the editor's files as a browser would, and `pyflakes` reads the Python for names that are never defined and imports left behind. The job makes a plain build, the default systems, as a user would, and pyflakes runs on its Python. shellcheck and Node come with GitHub's runner. pyflakes is pinned and checked in `requirements-lint.txt`, and is installed outside the app's folders.
 
 `upstream.yml` runs the same build and tests once a month with the newest version of every package instead of the pinned ones (`sh build.sh --newest`), so a release that would break the app shows up before the pins are raised. GitHub runs schedules only from the default branch, may delay them when busy, and turns them off in a public repository after 60 days without activity.
 
@@ -424,7 +445,6 @@ All from Ubuntu's packages, unmodified, in `app/fonts/`.
 | packbits | 0.6 | MIT |
 | pyusb | 1.3.1 | BSD-3-Clause |
 | attrs | 26.1.0 | MIT |
-| colorama, only when built on Windows | 0.4.6 | BSD-3-Clause |
 
 brother_ql is GPL-3.0-or-later, which is one reason Oh-Brother is GPL-3.0.
 

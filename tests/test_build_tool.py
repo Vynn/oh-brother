@@ -1,34 +1,31 @@
 """tools/build.py, the build, in a temporary folder. Python's archive comes
-from a stand-in for the download site on this machine, and pip is never
-asked to download anything, so nothing here reaches the internet. The
+from a stand-in for the download site on this machine, and pip only ever
+installs small packages made here, so nothing reaches the internet. The
 starters, build.sh and build.bat, are only tried with options that stop
-before anything is downloaded."""
+before anything is downloaded. Also this folder's own runtime, as the build
+left it, and the list of systems each script keeps."""
 
+import base64
 import contextlib
 import functools
 import hashlib
 import http.server
-import importlib.util
 import io
 import os
-import shutil
+import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
 import unittest
+import zipfile
 from unittest import mock
 
-from . import PLATFORM, ROOT
+from . import BUILD as build, PLATFORM, ROOT
 
 WINDOWS = os.name == "nt"
-
-spec = importlib.util.spec_from_file_location(
-    "oh_brother_build", os.path.join(ROOT, "tools", "build.py"))
-build = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(build)
-
-HOST = build.this_system()
+HOST = PLATFORM
 
 
 # --- Stand-ins ---------------------------------------------------------------
@@ -36,6 +33,12 @@ HOST = build.this_system()
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def end_headers(self):
+        # Files that may be kept, as a package site's are, so that pip would
+        # keep a copy if it kept a cache
+        self.send_header("Cache-Control", "max-age=31536000, immutable")
+        super().end_headers()
 
 
 class Site:
@@ -77,6 +80,27 @@ def make_archive(path, extra=()):
             add(name, b"extra")
 
 
+def make_wheel(folder, name):
+    """The smallest package pip will install: one empty module, with the
+    files that describe it. A pure-Python wheel suits every system."""
+    dist = f"{name}-1.0.dist-info"
+    files = {f"{name}.py": b"",
+             f"{dist}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n".encode(),
+             f"{dist}/WHEEL": b"Wheel-Version: 1.0\nGenerator: test\n"
+                              b"Root-Is-Purelib: true\nTag: py3-none-any\n"}
+
+    def digest(data):
+        raw = hashlib.sha256(data).digest()
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    record = "".join(f"{p},sha256={digest(d)},{len(d)}\n" for p, d in files.items())
+    files[f"{dist}/RECORD"] = (record + f"{dist}/RECORD,,\n").encode()
+    path = os.path.join(folder, f"{name}-1.0-py3-none-any.whl")
+    with zipfile.ZipFile(path, "w") as z:
+        for p, data in files.items():
+            z.writestr(p, data)
+    return path
+
+
 def sha256(path):
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -100,7 +124,6 @@ def flat(text):
     return " ".join(text.split())
 
 
-@unittest.skipIf(HOST is None, "the build doesn't know this system")
 class BuildCase(unittest.TestCase):
     """A temporary folder for the build to fill, with the files it reads, and
     a site serving a runtime archive for every system."""
@@ -108,14 +131,14 @@ class BuildCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
         self.root = os.path.join(tmp.name, "folder")
         os.makedirs(os.path.join(self.root, "app"))
         for name in ("requirements.txt", "requirements-build.txt", "requirements-binary.txt"):
-            shutil.copy(os.path.join(ROOT, name), self.root)
-        with open(os.path.join(self.root, "app", "main.py"), "w", encoding="utf-8") as f:
-            f.write('VERSION = "9.9.9"\n')
-        with open(os.path.join(self.root, "app", "updates.py"), "w", encoding="utf-8") as f:
-            f.write('REPO = "example/oh-brother"\n')
+            with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+                self.write(name, f.read())
+        self.write("app/main.py", 'VERSION = "9.9.9"\n')
+        self.write("app/updates.py", 'REPO = "example/oh-brother"\n')
 
         self.served = os.path.join(tmp.name, "site")
         os.makedirs(self.served)
@@ -135,21 +158,26 @@ class BuildCase(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def write(self, name, text):
+        with open(self.path(name), "w", encoding="utf-8") as f:
+            f.write(text)
+
     def write_runtimes(self, url=None, checksum=None):
-        with open(os.path.join(self.root, "runtime.txt"), "w", encoding="utf-8") as f:
-            f.write(f"# A test\nurl    {url or self.site.url}\nstamp  test-1\n\n")
-            for name in build.NAMES:
-                f.write(f"{name}  python.tar.gz  {checksum or sha256(self.archive)}\n")
+        lines = [f"# A test\nurl    {url or self.site.url}\nstamp  test-1\n"]
+        lines += [f"{name}  python.tar.gz  {checksum or sha256(self.archive)}"
+                  for name in build.NAMES]
+        self.write("runtime.txt", "\n".join(lines) + "\n")
 
     def path(self, *parts):
         return os.path.join(self.root, *parts)
 
     def leftovers(self):
-        """Half-made folders: <name>.new"""
+        """Half-made folders, <name>.new, and the build's working folder"""
         found = []
         for top in ("runtime", "vendor"):
             if os.path.isdir(self.path(top)):
-                found += [n for n in os.listdir(self.path(top)) if n.endswith(".new")]
+                found += [n for n in os.listdir(self.path(top))
+                          if n.endswith(".new") or n == "work"]
         return found
 
     def make_current(self, name):
@@ -158,9 +186,8 @@ class BuildCase(unittest.TestCase):
                     exist_ok=True)
         open(self.path("runtime", name, build.SYSTEMS[name][2]), "w").close()
         self.stamp(("runtime", name), "test-1")
-        self.stamp(("vendor", "common"),
-                   build.vendor_stamp("requirements.txt", "requirements-build.txt"))
-        self.stamp(("vendor", name), build.vendor_stamp("requirements-binary.txt"))
+        self.stamp(("vendor", "common"), build.vendor_stamp("common"))
+        self.stamp(("vendor", name), build.vendor_stamp(name))
 
     def stamp(self, parts, text):
         os.makedirs(self.path(*parts), exist_ok=True)
@@ -211,8 +238,10 @@ class RuntimeStep(BuildCase):
         opts = build.Options()
         opts.host_archive = host_archive
         b = build.Build(opts, HOST)
-        self.addCleanup(b.tidy)
-        return b.runtime(name or HOST, build.Line(1, 1, "Python"))
+        try:
+            return b.runtime(name or HOST, build.Line(1, 1, "Python"))
+        finally:
+            b.tidy()
 
     @needs_curl
     def test_downloaded_checked_and_put_in_place(self):
@@ -273,6 +302,14 @@ class RuntimeStep(BuildCase):
             caught.exception.explain(0)
         self.assertIn("That's usually no internet connection.", out.getvalue())
 
+    def test_leftovers_of_a_build_stopped_outright_are_cleared(self):
+        os.makedirs(self.path("runtime", "work", "build", HOST))
+        self.write("runtime/work/build/pip.log", "from before")
+        b = build.Build(build.Options(), HOST)
+        self.assertEqual(os.listdir(b.work), [])
+        b.tidy()
+        self.assertEqual(self.leftovers(), [])
+
 
 # --- The whole build, with the packages stood in for -------------------------
 
@@ -287,6 +324,9 @@ class WholeBuild(BuildCase):
             self.addCleanup(patcher.stop)
             setattr(self, method, patcher.start())
 
+    def built(self):
+        return [n for n in build.NAMES if os.path.isdir(self.path("runtime", n))]
+
     def test_this_computer_only(self):
         status, out = run_main(["--here"])
         self.assertEqual(status, 0, out)
@@ -299,8 +339,42 @@ class WholeBuild(BuildCase):
         self.assertIn(f"This folder runs on this computer only: {label}.", text)
         self.assertIn("Every download matched its checksum.", text)
         self.assertIn(f"Start it with {build.LAUNCHER} here.", text)
-        self.assertTrue(os.path.isdir(self.path("data", "templates")))
+        self.assertEqual(self.built(), [HOST])
+        self.assertFalse(os.path.exists(self.path("data")))   # the app's, not the build's
         self.assertEqual(self.leftovers(), [])
+
+    def test_plain_build_makes_the_default_systems(self):
+        with mock.patch.object(build, "this_system", return_value="linux-x86_64"):
+            status, out = run_main([])
+        self.assertEqual(status, 0, out)
+        self.assertIn("Building Oh-Brother 9.9.9 for the default systems:\n"
+                      "  Linux x86_64 (this computer), macOS Apple Silicon, Windows\n", out)
+        self.assertIn(" 7/7  Packages for Windows ", out)
+        self.assertEqual(self.built(), build.DEFAULT)
+        self.assertIn("This folder runs on Linux x86_64, macOS Apple Silicon and Windows.",
+                      flat(out))
+
+    def test_plain_build_adds_a_computer_with_extended_support(self):
+        with mock.patch.object(build, "this_system", return_value="linux-aarch64"):
+            status, out = run_main([])
+        self.assertEqual(status, 0, out)
+        self.assertIn("for the default systems and this computer:\n", out)
+        self.assertIn("Linux x86_64, Linux ARM (this computer), macOS Apple Silicon,"
+                      " Windows", flat(out))
+        self.assertEqual(self.built(), ["linux-x86_64", "linux-aarch64", "macos-arm64",
+                                        "windows-x86_64"])
+
+    def test_all_five(self):
+        status, out = run_main(["--all"])
+        self.assertEqual(status, 0, out)
+        self.assertIn("for the default systems and extended support:", out)
+        self.assertEqual(self.built(), build.NAMES)
+        # The list is wrapped between names
+        head = out.split("\n\n")[0].splitlines()[1:]
+        self.assertEqual(len(head), 2, out)
+        for line in head:
+            self.assertLessEqual(len(line), build.WIDTH)
+            self.assertTrue(line.startswith("  "))
 
     def test_from_run_leaves_out_how_to_start(self):
         with mock.patch.object(build, "FROM_RUN", True):
@@ -326,7 +400,7 @@ class WholeBuild(BuildCase):
         self.assertIn("Shared packages ........", out)
         self.assertIn("stopped", out)
         text = flat(out)
-        self.assertIn("Step 1 is done and kept, and nothing half-made was left.", text)
+        self.assertIn("Step 1 is kept, and nothing half-made was left.", text)
         self.assertIn(f"Run {build.STARTER} --here again to finish", text)
         self.assertTrue(os.path.isfile(self.path("runtime", HOST, "STAMP")))
         self.assertEqual(self.leftovers(), [])
@@ -363,6 +437,77 @@ class WholeBuild(BuildCase):
         wanted = ",".join(n for n in build.NAMES if n in (HOST, other))
         self.assertIn(f"{build.STARTER} --os {wanted}", out)
 
+    def test_newest_packages_carried_count_as_current(self):
+        other = next(n for n in build.NAMES if n != HOST)
+        self.make_current(other)
+        self.stamp(("vendor", other), "newest")
+        status, out = run_main(["--here"])
+        self.assertEqual(status, 0, out)
+        self.assertNotIn("older build", out)
+        self.assertIn(build.label(other), flat(out).split("This folder runs on")[1])
+
+
+# --- The whole build, with real packages -------------------------------------
+
+@needs_curl
+class EverythingInTheFolder(BuildCase):
+    """A whole build, pip and all, with home, cache, configuration and
+    temporary folders all pointed at one that has to stay empty. pip
+    installs two packages made here, from the stand-in site, and looks
+    nowhere else for them. pip removes its temporary files when it's done,
+    so where it's told to put them is checked too: in the folder, where a
+    build stopped outright leaves them for the next to clear."""
+
+    def test_nothing_outside_the_folder_and_data_left_alone(self):
+        wheels = os.path.join(self.served, "wheels")
+        os.makedirs(wheels)
+        common = make_wheel(wheels, "commonpkg")
+        binary = make_wheel(wheels, "systempkg")
+        self.write("requirements.txt", f"commonpkg==1.0 --hash=sha256:{sha256(common)}\n")
+        self.write("requirements-binary.txt", f"systempkg==1.0 --hash=sha256:{sha256(binary)}\n")
+        self.write("requirements-build.txt", "# nothing to build\n")
+        os.makedirs(self.path("data", "templates"))
+        self.write("data/templates/mine.json", '{"elements": []}\n')
+
+        outside = os.path.join(self.tmp, "outside")
+        os.makedirs(outside)
+        # pip keeps what it downloads over HTTPS, as from PyPI, or from a
+        # host it's told to trust, as the stand-in is here
+        env = {"PIP_NO_INDEX": "1", "PIP_FIND_LINKS": self.site.url + "/wheels/",
+               "PIP_TRUSTED_HOST": "127.0.0.1", "PIP_CONFIG_FILE": os.devnull}
+        for name in ("HOME", "USERPROFILE", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+                     "LOCALAPPDATA", "APPDATA", "TMPDIR", "TEMP", "TMP"):
+            env[name] = outside
+        told = []
+        run = subprocess.run
+
+        def noted(command, **kwargs):
+            told.append({k: kwargs.get("env", os.environ).get(k)
+                         for k in ("TMPDIR", "TEMP", "TMP", "PIP_NO_CACHE_DIR")})
+            return run(command, **kwargs)
+        with mock.patch.dict(os.environ, env), mock.patch.object(build.subprocess, "run", noted):
+            status, out = run_main(["--here"])
+        self.assertEqual(status, 0, out)
+        # Also what pip passes on to the pip it starts to build a package
+        # that comes as source only, such as packbits: these packages don't
+        # need that, so it isn't seen here
+        work = self.path("runtime", "work", "build")
+        self.assertEqual(told, [{"TMPDIR": work, "TEMP": work, "TMP": work,
+                                 "PIP_NO_CACHE_DIR": "1"}] * 2)
+        self.assertIn("installed 1 packages", out)
+        self.assertIn("installed Systempkg", out)
+        self.assertTrue(os.path.isfile(self.path("vendor", "common", "commonpkg.py")))
+        self.assertTrue(os.path.isfile(self.path("vendor", HOST, "systempkg.py")))
+
+        written = [os.path.join(d, n) for d, dirs, files in os.walk(outside)
+                   for n in dirs + files]
+        self.assertEqual(written, [])
+        self.assertEqual(sorted(os.listdir(self.path("data"))), ["templates"])
+        self.assertEqual(os.listdir(self.path("data", "templates")), ["mine.json"])
+        with open(self.path("data", "templates", "mine.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"elements": []}\n')
+        self.assertEqual(self.leftovers(), [])
+
 
 # --- pip ---------------------------------------------------------------------
 
@@ -373,13 +518,13 @@ class Pip(BuildCase):
         b = build.Build(build.Options(), HOST)
         self.addCleanup(b.tidy)
         with self.assertRaises(build.Failed) as caught:
-            b.pip(["--no-index", "--target", os.path.join(b.tmp, "out"), "no-such-package"],
+            b.pip(["--no-index", "--target", os.path.join(b.work, "out"), "no-such-package"],
                   build.Line(1, 1, "Packages"), "the test packages")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             caught.exception.explain(1)
         self.assertIn("pip couldn't install the test packages. Its last lines:", out.getvalue())
-        self.assertIn("Step 1 is kept.", out.getvalue())
+        self.assertIn("Step 1 is kept, and nothing half-made was left.", out.getvalue())
 
 
 # --- run.sh and run.bat's check ----------------------------------------------
@@ -465,6 +610,14 @@ class Parsing(unittest.TestCase):
     def test_help(self):
         status, _ = self.parse("--help")
         self.assertEqual(status, 0)
+        # Each option's words start in one column, and the lines fit
+        lines = build.usage().splitlines()
+        options = [s for s in lines if s.startswith(f"  {build.STARTER}")]
+        self.assertEqual(len(options), 5)
+        self.assertEqual(len({len(s) - len(s[2:].split("  ", 1)[1].lstrip()) for s in options}), 1)
+        for line in lines:
+            if not line.startswith("Names:"):
+                self.assertLessEqual(len(line), build.WIDTH, line)
 
 
 class Words(unittest.TestCase):
@@ -544,8 +697,98 @@ class Starter(unittest.TestCase):
         status, out = self.start("--help")
         self.assertEqual(status, 0, out)
         self.assertIn("--here", out)
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "runtime", "work")))
 
     def test_mistake(self):
         status, out = self.start("--nonsense")
         self.assertEqual(status, 2, out)
         self.assertIn("There's no option --nonsense.", out)
+
+
+# --- This folder's runtime ---------------------------------------------------
+
+class ThisFolder(unittest.TestCase):
+    """This system's runtime in runtime/<system>, as the build left it."""
+
+    def setUp(self):
+        self.runtime = os.path.join(ROOT, "runtime", PLATFORM)
+
+    def test_no_symbolic_links(self):
+        links = []
+        for folder, dirs, files in os.walk(self.runtime):
+            for name in dirs + files:
+                path = os.path.join(folder, name)
+                if os.path.islink(path):
+                    links.append(os.path.relpath(path, self.runtime))
+        self.assertEqual(links[:5], [], f"{len(links)} symbolic links in runtime/{PLATFORM}")
+
+    @unittest.skipIf(WINDOWS, "Windows' runtime has python.exe, and never had links")
+    def test_python3_is_the_program_itself(self):
+        # run.sh and test.sh start python/bin/python3, which upstream is a
+        # link to python3.13. The build renames python3.13 instead.
+        bin_dir = os.path.join(self.runtime, "python", "bin")
+        path = os.path.join(bin_dir, "python3")
+        self.assertFalse(os.path.islink(path))
+        self.assertTrue(os.path.isfile(path))
+        # Renamed, not copied: a copy would add about 30 MB
+        versioned = "python{}.{}".format(*sys.version_info[:2])
+        self.assertFalse(os.path.exists(os.path.join(bin_dir, versioned)))
+
+
+# --- Every script's list of systems ------------------------------------------
+
+def uname_cases(script):
+    """What a shell script's case on uname sets: {pattern: {name: value}}.
+    Only the lines that set PLAT."""
+    with open(os.path.join(ROOT, script), encoding="utf-8") as f:
+        text = f.read()
+    found = {}
+    for m in re.finditer(r"^\s+(\S+)\)\s+(PLAT=.*?);;", text, re.M):
+        found[m.group(1)] = {k: v.strip('"') for k, v in
+                             re.findall(r'(\w+)=("[^"]*"|[^;\s]+)', m.group(2))}
+    return found
+
+
+class Systems(unittest.TestCase):
+    """The scripts each keep a list of the systems, as build.py does, since
+    they run before any Python does. The lists have to agree."""
+
+    def test_shell_scripts(self):
+        built = uname_cases("build.sh")
+        self.assertEqual(sorted(v["PLAT"] for v in built.values()), sorted(build.NAMES))
+        for pattern, values in built.items():
+            self.assertEqual(values["NAME"], build.label(values["PLAT"]), pattern)
+        # Each pattern means the same system in every script
+        for script in ("run.sh", "test.sh"):
+            for pattern, values in uname_cases(script).items():
+                self.assertEqual(values["PLAT"], built[pattern]["PLAT"], (script, pattern))
+        self.assertEqual(uname_cases("test.sh").keys(), built.keys())
+        self.assertEqual(sorted(v["PLAT"] for v in uname_cases("run.sh").values()),
+                         sorted(n for n in build.NAMES if n != "windows-x86_64"))
+
+    def test_uname_names_match_the_build(self):
+        # The patterns' operating systems and machines, as build.py's
+        # this_system() reads them
+        oses = {"Linux": "linux", "Darwin": "macos"}
+        machines = {"x86_64": "x86_64", "aarch64": "aarch64", "arm64": None}
+        for pattern, values in uname_cases("build.sh").items():
+            for alternative in pattern.split("|"):
+                system, machine = alternative.split("-")
+                if system not in oses:
+                    continue   # Git Bash on Windows
+                arch = machines[machine] or ("aarch64" if system == "Linux" else "arm64")
+                self.assertEqual(values["PLAT"], f"{oses[system]}-{arch}", alternative)
+
+    def test_extended_support_in_run_sh(self):
+        with open(os.path.join(ROOT, "run.sh"), encoding="utf-8") as f:
+            pattern = re.search(r"^\s+(\S+)\) FIRST=", f.read(), re.M).group(1)
+        self.assertEqual(sorted(pattern.split("|")), sorted(build.EXTENDED))
+
+    def test_batch_files_and_runtimes(self):
+        for script in ("run.bat", "build.bat"):
+            with open(os.path.join(ROOT, script), encoding="utf-8") as f:
+                self.assertIn('set "PLAT=windows-x86_64"', f.read(), script)
+        with open(os.path.join(ROOT, "runtime.txt"), encoding="utf-8") as f:
+            listed = [s.split()[0] for s in f if s.split() and s.split()[0] in build.SYSTEMS]
+        self.assertEqual(sorted(listed), sorted(build.NAMES))
+        self.assertEqual(sorted(build.DEFAULT + build.EXTENDED), sorted(build.NAMES))

@@ -2,6 +2,32 @@
 
 All notable changes, by version. Versions follow the [roadmap](ROADMAP.md): a minor version per milestone, and until 1.0 patch versions for the builds between them.
 
+## 0.8.0 · unreleased
+
+Oh-Brother builds itself the first time it starts, on every system, Windows included, and keeps everything it writes in its own folder.
+
+### Breaking
+
+- The folder no longer runs straight from a thumbdrive or another drive that won't run programs. Up to 0.7, `run.sh` copied its Python to `~/.cache/oh-brother` on Linux to get round that. Now `run.sh` and `run.bat` say to copy the folder to the computer's disk, so that nothing is written outside it. A thumbdrive can still carry the folder from one computer to another. The copy in `~/.cache/oh-brother` isn't used any more, and can be deleted.
+
+### Added
+
+- `sh run.sh` and `run.bat` build the folder the first time they start. They ask what to build it for, and say how much each choice downloads: the default systems, which Enter chooses; this computer only; or the default systems and extended support. Started without a terminal, `run.sh` says what to run and stops. Tried on Linux x86_64, each choice and with a real download for all five systems; not yet on a Mac or on Windows.
+- After an update, they say when this version needs newer packages than the folder has, and offer to get them for each system the folder carries.
+- Windows builds for itself: `build.bat` does there what `sh build.sh` does elsewhere, with Windows' own curl and tar. It used to need Linux or macOS. CI builds with it on every change.
+- The systems have names. Linux x86_64, macOS Apple Silicon and Windows are the default systems. Linux ARM and macOS Intel have extended support: built and tested on every change, but not tried in real use.
+- `sh build.sh --here` builds for this computer only, `--all` for all five systems, and `--os` for the systems named, with commas between. Names given without `--os` work as before.
+
+### Changed
+
+- A plain `sh build.sh` builds the default systems, and this computer too on Linux ARM or an Intel Mac. It used to build for this computer only.
+- The build says what it's doing: a numbered line for each step, with what it did and how long it took, and what failed and what to do next. It used to print a line as each part started, then whatever curl or pip said. Steps already up to date are skipped, so a build that stopped finishes where it left off.
+- Everything the build writes is inside the folder. Its working files go in `runtime/work`, and are removed when it ends. pip used to keep a copy of everything it downloaded in a cache of its own, in your home folder.
+- The build is written in Python (`tools/build.py`) and shared by every system. `build.sh` and `build.bat` only find a Python to run it with. The runtime's version and checksums moved from `build.sh` to `runtime.txt`.
+- MarkupSafe is built for each system, so the shared packages come out the same wherever they're built. A build on Windows no longer adds colorama, which the app doesn't use.
+- After its first start, the app starts faster: Python keeps the code it compiles in the folder. Measured on Linux, loading its code went from about 0.5 s to about 0.2 s.
+- The README has "Where to keep it" in place of "Thumbdrives", and a "Building" section. "Updating" also covers copying a new version over the old folder.
+
 ## 0.7.1 · 2026-12-02
 
 A folder that copies to any thumbdrive, and a build that says when a drive won't do.

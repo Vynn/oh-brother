@@ -1,0 +1,25 @@
+# The Python the portable folder carries, one for each system: CPython 3.13.18
+# from python-build-standalone, release 20261026
+# (https://github.com/astral-sh/python-build-standalone).
+#
+# Read by build.sh, build.bat and tools/build.py, so it stays plain: one
+# setting or system per line, words separated by spaces, # for comments.
+#
+# url    where the archives are downloaded from
+# stamp  what runtime/<system>/STAMP says once an archive is unpacked. A
+#        runtime with any other stamp is unpacked again. "nolinks" is the
+#        layout without symbolic links, from 0.7.1.
+# Then each system's archive, and its SHA-256 from the release's SHA256SUMS
+# file. A download that doesn't match stops the build.
+#
+# For a new release, change the url, the stamp, and all five names and
+# checksums together (see "Changing a package" in docs/development.md).
+
+url    https://github.com/astral-sh/python-build-standalone/releases/download/20261026
+stamp  20261026-3.13.18-nolinks
+
+linux-x86_64    cpython-3.13.18+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz   df15fe60d3ff55bf9dcf25824b5572756bb8816ff93865a273d3301d7066a8b7
+linux-aarch64   cpython-3.13.18+20261026-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz  578d9da1983463ffb0c8c98ab0da2f18177f44069328eb0af847860c1eb05c3e
+macos-arm64     cpython-3.13.18+20261026-aarch64-apple-darwin-install_only_stripped.tar.gz       8392b6ea51d94391befb2c31ebe75463f045d0b69dfcf5e1bb3234e1f5fa3405
+macos-x86_64    cpython-3.13.18+20261026-x86_64-apple-darwin-install_only_stripped.tar.gz        7412c19d896c99431b74a18a5643e110449a7f9590fbab179c3e5ab27b9aa9e3
+windows-x86_64  cpython-3.13.18+20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz     7369f7a35f261222a6ac8b3a87c1c88eeebee8af945d85346202591a64038dd3

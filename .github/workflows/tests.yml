@@ -45,10 +45,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # Every download is checked against a SHA-256 in the repository, except
-      # with --newest, which takes the newest version of every package
+      # Each runner builds for itself only; the lint job below makes the
+      # plain build. Every download is checked against a SHA-256 in the
+      # repository, except with --newest, which takes the newest version of
+      # every package. Windows builds with build.bat, from the Command Prompt.
       - name: Build
-        run: sh build.sh ${{ inputs.newest && '--newest' || '' }}
+        if: runner.os != 'Windows'
+        run: sh build.sh --here ${{ inputs.newest && '--newest' || '' }}
+
+      - name: Build
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call build.bat --here ${{ inputs.newest && '--newest' || '' }}
 
       - name: Package versions
         run: ls vendor/*/ | grep dist-info | sed 's/\.dist-info$//'
@@ -91,7 +99,9 @@ jobs:
           for f in app/static/*.mjs tests/editor/*.mjs; do node --check "$f"; done
           node tests/editor/run.mjs
 
-      # With the app's own Python, so the code is read as the version it runs on
+      # The plain build, as a user makes it: Linux x86_64, macOS Apple Silicon
+      # and Windows. Its Python then reads the code below, as the version the
+      # app runs on.
       - name: Build
         run: sh build.sh
 
@@ -100,4 +110,4 @@ jobs:
           py=runtime/linux-x86_64/python/bin/python3
           "$py" -m pip install --quiet --disable-pip-version-check --require-hashes \
               --target "$RUNNER_TEMP/lint" -r requirements-lint.txt
-          PYTHONPATH="$RUNNER_TEMP/lint" "$py" -B -m pyflakes app tests
+          PYTHONPATH="$RUNNER_TEMP/lint" "$py" -B -m pyflakes app tests tools

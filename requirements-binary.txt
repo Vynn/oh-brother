@@ -1,8 +1,6 @@
-# Compiled packages, installed per platform into vendor/<platform>. Also used
-# as a constraint for vendor/common, so the Pillow brother-ql asks for there
-# (and build.sh then removes) is this same version.
+# Compiled packages, installed for each system into vendor/<system>.
 #
-# One SHA-256 for each platform's file: Linux x86_64, Linux ARM, macOS Apple
+# One SHA-256 for each system's file: Linux x86_64, Linux ARM, macOS Apple
 # Silicon, macOS Intel and Windows x86_64, in that order.
 pillow==13.0.0 \
     --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582 \
@@ -10,3 +8,12 @@ pillow==13.0.0 \
     --hash=sha256:f11a3c1358bb3c68012a7b1f41b223c3db9f7bfde90b481df028cfe1c3363313 \
     --hash=sha256:ef5fe6b7db3f501c56000ba8fe7c7e1a35ca1d45824fbeb95a67daa85cff4dbe \
     --hash=sha256:9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42
+# Jinja2 and Werkzeug use it. Its compiled speed-up is the only part that
+# differs between systems; without it, MarkupSafe falls back to slower plain
+# Python with the same output.
+markupsafe==3.0.4 \
+    --hash=sha256:434139499bb20b502ed3baa1f169e618f924a97e7a777fea1a49446d80106cf6 \
+    --hash=sha256:7018d4af1cd272e847aa5917983ab5e83e4f6579f9dbfecd4a79c0ca80b144c2 \
+    --hash=sha256:73e77980c7207854f00fc4e71fb1626868d5740ab4012623d55c7a99ad122a72 \
+    --hash=sha256:2d1b7d9308288661f56672b1b157d75fc536714d3638487bbea17b6318a78248 \
+    --hash=sha256:1f1f9477e174582b0a1b583d60b66e1f2cf5d3fe12cee985e4aedf44766600e5

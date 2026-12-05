@@ -47,11 +47,10 @@ usable() {
 # that was stopped outright is cleared first.
 WORK="$HERE/runtime/work"
 rm -rf "$WORK"
-cleanup() {
-    rm -rf "$WORK"
-}
-trap cleanup EXIT
-trap 'exit 130' INT    # exit runs cleanup, above
+# In the trap itself, not a function: shellcheck can't tell that a
+# function only a trap calls is ever run (SC2317)
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 130' INT    # exit runs the EXIT trap, above
 trap 'exit 143' TERM
 
 if usable "$HERE/runtime/$PLAT"; then
@@ -110,7 +109,7 @@ else
     set -- --host-archive "$START/$FILE" "$@"
 fi
 
-# Not exec: cleanup has to run afterwards
+# Not exec: the EXIT trap has to run afterwards
 status=0
 "$PY" -I -B "$HERE/tools/build.py" "$@" || status=$?
 exit "$status"

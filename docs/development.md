@@ -56,6 +56,8 @@ A step whose `STAMP` is current is skipped, so a build that stops finishes where
 
 Nothing is written outside the folder. The build's working files, downloads, pip's log and pip's own temporary files, go in `runtime/work/build`. pip runs with `--no-cache-dir`, and with `PIP_NO_CACHE_DIR` set for the second pip it starts to fetch setuptools when it builds packbits, which doesn't get the first one's options. A test builds with home, cache and temporary folders pointed at one that has to stay empty. On Linux, a real build of the shared packages, packbits included, left such a folder empty too; before `PIP_NO_CACHE_DIR` was set, the second pip had written its cache there.
 
+The one exception is Rust's. Where Rust is installed, pip runs `rustc --version` to put the version in the user agent it sends. If Rust came through rustup and rustup hasn't been set up in the home folder, that `rustc` creates rustup's folder there, `.rustup`. GitHub's runners are like that, so the test leaves `rustc` out of the `PATH` it gives pip. On a computer where rustup is set up, its folder is already there.
+
 `run.sh`, `run.bat` and the starters pass the build three things that aren't in `--help`:
 
 - `--host-archive PATH`: the Python archive the starter downloaded.

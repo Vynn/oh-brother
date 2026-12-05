@@ -13,6 +13,7 @@ import http.server
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -108,7 +109,9 @@ def sha256(path):
 
 def run_main(args):
     """build.main(args), with what it prints."""
-    out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")   # has reconfigure()
+    # Has reconfigure(), as the console does. newline="\n" keeps line breaks
+    # as written: on Windows they would otherwise become \r\n, as on screen.
+    out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n")
     err = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
@@ -478,6 +481,13 @@ class EverythingInTheFolder(BuildCase):
         for name in ("HOME", "USERPROFILE", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
                      "LOCALAPPDATA", "APPDATA", "TMPDIR", "TEMP", "TMP"):
             env[name] = outside
+        # pip runs rustc --version, where Rust is installed, for the user agent
+        # it sends. With rustup, as on GitHub's runners, rustc makes rustup's
+        # folder in a home folder that has none, so pip isn't shown it here
+        # (docs/development.md, "How the build works").
+        env["PATH"] = os.pathsep.join(
+            d for d in os.environ.get("PATH", "").split(os.pathsep)
+            if not shutil.which("rustc", path=d))
         told = []
         run = subprocess.run
 
